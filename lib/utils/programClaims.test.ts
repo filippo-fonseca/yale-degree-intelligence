@@ -21,7 +21,7 @@ import {
   type Violation,
 } from "@/lib/certificatePolicy";
 import { calculateCertificateProgress } from "@/lib/certificates";
-import { calculateMajorProgress } from "@/lib/majors";
+import { calculateMajorProgress, majorRequirements } from "@/lib/majors";
 import {
   buildProgramClaimContext,
   getCertificateBlockedCodes,
@@ -587,5 +587,103 @@ describe("settleAllocations drops exactly the claims the audit refused", () => {
       allowed: true,
       kind: "ok",
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Claims left behind by a major switch
+// ---------------------------------------------------------------------------
+
+/** The first requirement of a major that lists the course, as the data names it. */
+const requirementOffering = (majorId: string, code: string): string => {
+  for (const requirement of majorRequirements[majorId].requirements) {
+    for (const option of requirement.options ?? []) {
+      const codes =
+        option.type === "course"
+          ? [option.code]
+          : option.type === "group"
+            ? option.options ?? []
+            : [];
+      if (codes.includes(code)) return requirement.name;
+    }
+  }
+  throw new Error(`${majorId} does not list ${code}`);
+};
+
+describe("a student who switched majors twice", () => {
+  // ECON 1110 is listed by Economics, Global Affairs, and EP&E. The student
+  // declared Economics, then Global Affairs, assigned ECON 1110 by hand under
+  // each, and now declares EP&E alone. The old assignments stay on the course.
+  const courses = [
+    course("ECON 1110", [
+      majorManual("ECON_BA", requirementOffering("ECON_BA", "ECON 1110")),
+      majorManual("GLBL_BA", requirementOffering("GLBL_BA", "ECON 1110")),
+    ]),
+  ];
+  const options: ProgramClaimOptions = {
+    majorIds: ["EPE_BA"],
+    certificateIds: [],
+  };
+
+  it("does not count the old majors as programs holding the course", () => {
+    const { allocations, majorIds, violations } = buildProgramClaimContext(
+      courses,
+      options
+    );
+
+    expect(majorIds).toEqual(["EPE_BA"]);
+    expect(
+      Array.from(new Set(allocations.map((a) => a.program.id)))
+    ).toEqual(["EPE_BA"]);
+    expect(violations).toEqual([]);
+  });
+
+  it("lets the current major take the course by hand", () => {
+    const context = buildProgramClaimContext(courses, options);
+
+    expect(
+      evaluateAllocation({
+        courseCode: "ECON 1110",
+        target: {
+          type: "major",
+          id: "EPE_BA",
+          requirementTitle: requirementOffering("EPE_BA", "ECON 1110"),
+        },
+        existing: settleAllocations(context),
+        majorIds: context.majorIds,
+        certificateIds: context.certificateIds,
+      })
+    ).toEqual({ allowed: true, kind: "ok" });
+  });
+
+  it("ignores old plan assignments the Simulator passes in for a dropped major", () => {
+    const { allocations } = buildProgramClaimContext([course("ECON 1110")], {
+      ...options,
+      extraAllocations: [
+        {
+          courseCode: "ECON 1110",
+          program: { type: "major", id: "ECON_BA" },
+          requirementTitle: requirementOffering("ECON_BA", "ECON 1110"),
+        },
+      ],
+    });
+
+    expect(allocationsFor(allocations, "major", "ECON_BA")).toEqual([]);
+  });
+
+  it("drops claims for a certificate the student no longer declares", () => {
+    const { allocations, certificateIds } = buildProgramClaimContext(
+      [course("CPSC 2230", [certManual("CERT_DATA_SCIENCE", "Computation and Machine Learning")])],
+      { majorIds: ["EECS"], certificateIds: [] }
+    );
+
+    expect(certificateIds).toEqual([]);
+    expect(allocationsFor(allocations, "certificate", "CERT_DATA_SCIENCE")).toEqual([]);
+  });
+
+  it("still reads programs off the claims when the caller declares none", () => {
+    const { majorIds } = buildProgramClaimContext(courses);
+
+    expect(majorIds).toEqual(["ECON_BA", "GLBL_BA"]);
   });
 });

@@ -49,6 +49,12 @@ export const RELEASES: Release[] = [
           "The distributionals milestone chart no longer prints a credit count like 24/36 under each year. The bars already show what is met, planned and still missing.",
         ],
       },
+      {
+        title: "Fixes",
+        items: [
+          "If you switched majors or dropped a certificate, courses you had assigned to the old program no longer stay stuck there. Before, they could stop counting toward your current major and refuse to be assigned by hand, with a message that a course can count toward at most two programs.",
+        ],
+      },
     ],
   },
   {

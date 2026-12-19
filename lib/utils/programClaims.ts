@@ -275,6 +275,27 @@ function withImpliedCertificateOverlaps(
 }
 
 /**
+ * The programs the engine should judge against. When the caller states the
+ * student's declared programs, that list is the whole truth: stored claims can
+ * outlive a declaration (a student who switched majors keeps the old major's
+ * manual assignments on their course docs), so they never add a program back.
+ * Only a caller that states nothing falls back to the programs the claims
+ * themselves name.
+ */
+function declaredProgramIds(
+  type: ProgramRef["type"],
+  declared: string[] | undefined,
+  allocations: Allocation[]
+): string[] {
+  const ids = declared
+    ? declared
+    : allocations
+        .filter((allocation) => allocation.program.type === type)
+        .map((allocation) => allocation.program.id);
+  return Array.from(new Set(ids.filter(Boolean))).sort();
+}
+
+/**
  * Assembles every allocation the engine should see and audits it once. Callers
  * derive blocked lists, violations, and budgets from the single result so the
  * surfaces can never disagree.
@@ -288,25 +309,27 @@ export function buildProgramClaimContext(
   options: ProgramClaimOptions = {}
 ): ProgramClaimContext {
   const stored = buildAllocations(courses);
-  const base = [...stored, ...(options.extraAllocations ?? [])];
+  const everything = [...stored, ...(options.extraAllocations ?? [])];
 
-  const majorIds = Array.from(
-    new Set([
-      ...(options.majorIds ?? []),
-      ...base
-        .filter((a) => a.program.type === "major")
-        .map((a) => a.program.id),
-    ])
-  ).sort();
+  const majorIds = declaredProgramIds("major", options.majorIds, everything);
+  const certificateIds = declaredProgramIds(
+    "certificate",
+    options.certificateIds,
+    everything
+  );
 
-  const certificateIds = Array.from(
-    new Set([
-      ...(options.certificateIds ?? []),
-      ...base
-        .filter((a) => a.program.type === "certificate")
-        .map((a) => a.program.id),
-    ])
-  ).sort();
+  // A claim for a program the student no longer declares is left over from an
+  // earlier major or certificate, usually after switching majors. It holds no
+  // credit anywhere the student can see, so it must not hold credit here
+  // either: counted, two old majors on one course read as two programs and
+  // the two-program ceiling refused the course to the current major.
+  const declaredMajors = new Set(majorIds);
+  const declaredCertificates = new Set(certificateIds);
+  const base = everything.filter((allocation) =>
+    allocation.program.type === "major"
+      ? declaredMajors.has(allocation.program.id)
+      : declaredCertificates.has(allocation.program.id)
+  );
 
   // Auto-matched major credit first, so the certificate pass below can see it.
   const studentCourseCodes = [

@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { FiCheck, FiInfo } from "react-icons/fi";
 import { STATUS_CLASSES } from "../MajorProgressView/requirementStatus";
 import { buildLanguageTracks } from "@/lib/languageRequirement";
-import { CREDIT_D_FAIL_DIST_NOTE } from "@/lib/utils/creditDFail";
+import { nonLetterDistNote } from "@/lib/utils/creditDFail";
 import { LANG_LEVELS } from "./constants";
 
 // ─── Language section ─────────────────────────────────────────────────────────
@@ -209,7 +209,7 @@ export function LanguageSection({
                   ) : crdfForLevel.length > 0 ? (
                     <span
                       className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5 max-w-[70px] truncate text-center line-through"
-                      title={CREDIT_D_FAIL_DIST_NOTE}
+                      title={nonLetterDistNote(crdfForLevel[0].grade)}
                     >
                       {crdfForLevel[0].code}
                     </span>

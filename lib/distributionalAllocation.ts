@@ -2,7 +2,7 @@ import { Course } from "@/lib/types";
 import { effectiveDistributionals } from "@/lib/utils/effectiveDistributionals";
 import {
   countingDistributionals,
-  isCreditDFailCourse,
+  isNonLetterCreditCourse,
 } from "@/lib/utils/creditDFail";
 
 // The five Yale area + skill distributional requirements that compete for a
@@ -257,7 +257,7 @@ export function allocateDistributionals(
     creditDFailByReq[c] = [];
   });
   courses
-    .filter((c) => !c.skipped && isCreditDFailCourse(c))
+    .filter((c) => !c.skipped && isNonLetterCreditCourse(c))
     .slice()
     .sort(byCode)
     .forEach((c) => {

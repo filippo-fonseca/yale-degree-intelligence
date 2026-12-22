@@ -33,20 +33,51 @@ export function isCreditDFailCourse(
 }
 
 /**
+ * True when the course earned credit without a letter grade: CR, or P on a
+ * pass/fail course. Yale's final distributional milestones ask for "passing
+ * letter grades", so neither counts toward them. Majors are not affected by a
+ * P (senior projects and independent study are graded pass/fail), which is why
+ * the major engine asks `isCreditDFailCourse` instead.
+ */
+export function isNonLetterCreditCourse(
+  course: { grade?: string | null } | null | undefined,
+): boolean {
+  return isCreditDFailCourse(course) || isPass(course?.grade);
+}
+
+function isPass(grade?: string | null): boolean {
+  return (grade ?? "").trim().toUpperCase() === "P";
+}
+
+/** Short tag for a non-letter course: "Pass/Fail" or "Cr/D/F". */
+export function nonLetterShortLabel(grade?: string | null): string {
+  return isPass(grade) ? "Pass/Fail" : "Cr/D/F";
+}
+
+/** Why a non-letter course's tags read as not counting. */
+export function nonLetterDistNote(grade?: string | null): string {
+  return isPass(grade) ? PASS_FAIL_DIST_NOTE : CREDIT_D_FAIL_DIST_NOTE;
+}
+
+/**
  * The distributional tags a course may actually count toward: its effective
- * tags, or none at all when it was taken Credit/D/Fail. Display code that wants
+ * tags, or none at all when it was taken Credit/D/Fail or pass/fail. Display code that wants
  * to show what a course is TAGGED with keeps using `effectiveDistributionals`.
  */
 export function countingDistributionals(
   course: (DistributionalCourseLike & { grade?: string | null }) | null | undefined,
 ): string[] {
-  if (!course || isCreditDFailCourse(course)) return [];
+  if (!course || isNonLetterCreditCourse(course)) return [];
   return effectiveDistributionals(course);
 }
 
 /** Short reason shown wherever a Cr/D/F course's tags read as not counting. */
 export const CREDIT_D_FAIL_DIST_NOTE =
   "Taken Credit/D/Fail, so it does not count toward distributional requirements.";
+
+/** The same for a pass/fail course. */
+export const PASS_FAIL_DIST_NOTE =
+  "Taken pass/fail, so it does not count toward distributional requirements, which need a letter grade.";
 
 /** Warning on a major requirement a Cr/D/F course fills, rule unrecorded. */
 export const CREDIT_D_FAIL_MAJOR_WARNING =

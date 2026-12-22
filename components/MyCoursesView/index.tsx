@@ -225,7 +225,7 @@ export default function MyCoursesView({
           label="Credits earned"
           value={stats.earnedCredits}
           color="text-purple-600 dark:text-purple-300"
-          infoTooltip="Credits from every completed course across all terms, summer included. Credit/D/Fail courses count; failed and withdrawn courses do not."
+          infoTooltip="Credits from every completed course across all terms, summer included. Pass/fail and Credit/D/Fail courses count once passed; failed, withdrawn and ABX courses do not."
         />
         <StatCard
           label="Cumulative GPA"

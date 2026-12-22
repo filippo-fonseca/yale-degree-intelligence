@@ -56,6 +56,7 @@ export interface GradePieData {
 
 export interface StatsDerivedData {
   activeCourses: Course[];
+  completedCount: number;
   inProgressCount: number;
   overallGpa: number;
   summary: {
@@ -87,6 +88,10 @@ export function useStatsDerivedData(
   return useMemo(() => {
     const activeCourses = getGPAEligibleCourses(courses);
     const inProgressCount = getInProgressCount(courses);
+    // Every finished course, P and CR included, not only the graded ones.
+    const completedCount = courses.filter(
+      (c) => c.status === "completed" && !c.skipped,
+    ).length;
     const gpaResult = computeGPA(activeCourses.map(toGPAEntry));
     const overallGpa = gpaResult.gpa ?? 0;
     const summary = {
@@ -230,6 +235,7 @@ export function useStatsDerivedData(
     return {
       activeCourses,
       inProgressCount,
+      completedCount,
       overallGpa,
       summary,
       gradeDistribution,

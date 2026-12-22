@@ -5,6 +5,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { FiX, FiPlus, FiSearch, FiTrash2, FiCheck, FiEdit3 } from "react-icons/fi";
 import { ALL_COURSES } from "@/lib/courseCatalog";
 import { Course } from "@/lib/types";
+import {
+  COURSE_GRADES,
+  IN_PROGRESS_GRADE,
+  gradeOptionLabel,
+  statusForGrade,
+} from "@/lib/grades";
 
 interface ManualCourseEntry {
   id: string;
@@ -45,9 +51,7 @@ function parseInitialSemester(initialSemester?: string): {
   };
 }
 
-export const GRADES = [
-  "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "CR", "In Progress", "ABX",
-];
+export const GRADES = [...COURSE_GRADES, IN_PROGRESS_GRADE];
 
 export const SEMESTERS = ["Fall", "Spring", "Summer"];
 export const CREDITS = [0.5, 1, 1.5, 2];
@@ -164,7 +168,7 @@ export default function ManualCourseEntryModal({
         if (e.id === id) {
           const updated = { ...e, ...updates };
           if (updates.grade !== undefined) {
-            updated.status = updates.grade === "In Progress" ? "in-progress" : "completed";
+            updated.status = statusForGrade(updates.grade);
           }
           return updated;
         }
@@ -471,7 +475,7 @@ export default function ManualCourseEntryModal({
                               onChange={(e) => updateEntry(entry.id, { grade: e.target.value })}
                               className="w-full px-2 py-1.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded text-xs text-gray-900 dark:text-white focus:outline-none focus:border-pink-500/50"
                             >
-                              {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
+                              {GRADES.map((g) => <option key={g} value={g}>{gradeOptionLabel(g)}</option>)}
                             </select>
                           </div>
                           <div>

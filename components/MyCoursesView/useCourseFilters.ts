@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Course } from "@/lib/types";
-import { gradePoints } from "@/lib/constants";
+import { gradeSortRank } from "@/lib/grades";
 import { getCourseNameFromCode } from "@/lib/courseCatalog";
 import { sortSemesters } from "./helpers";
 import { SortKey, StatusFilter } from "./types";
@@ -63,9 +63,7 @@ export function useCourseFilters(courses: Course[]) {
       } else if (sortKey === "code") {
         cmp = a.code.localeCompare(b.code);
       } else if (sortKey === "grade") {
-        const ga = a.grade ? (gradePoints[a.grade] ?? -1) : -1;
-        const gb = b.grade ? (gradePoints[b.grade] ?? -1) : -1;
-        cmp = gb - ga; // higher GPA first by default
+        cmp = gradeSortRank(b.grade) - gradeSortRank(a.grade); // higher GPA first by default
       } else if (sortKey === "credits") {
         cmp = (b.credits || 0) - (a.credits || 0);
       }

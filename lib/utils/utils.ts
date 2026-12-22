@@ -24,5 +24,7 @@ export const getGPAColor = (gpa: string) => {
   if (gpa == "A" || gpa == "A-") return "text-emerald-400";
   if (gpa == "B+" || gpa == "B" || gpa == "B-") return "text-amber-400";
   if (gpa == "In Progress") return "text-blue-400";
+  // Marks outside the GPA scale say nothing good or bad about the course.
+  if (gpa == "P" || gpa == "CR") return "text-gray-500 dark:text-gray-400";
   return "text-red-400";
 };

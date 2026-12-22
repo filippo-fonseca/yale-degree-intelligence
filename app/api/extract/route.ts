@@ -38,6 +38,9 @@ const COURSE_CODE_RE = /\b[A-Z]{2,5}\s?S?\d{2,4}[A-Z]{0,2}\b/g
  */
 const MIN_COURSE_CODES = 2
 
+/** Bump when the prompt changes, so cached parses from the old one are not reused. */
+const PROMPT_VERSION = 2
+
 const cacheDocId = (uid: string, hash: string) => `${uid}_${hash}`
 
 export async function POST(request: NextRequest) {
@@ -97,7 +100,7 @@ export async function POST(request: NextRequest) {
   // Identical text costs nothing the second time. Re-uploading the same
   // transcript is ordinary user behaviour, not an attack, and it was
   // previously a full model call every time.
-  const hash = createHash('sha256').update(text).digest('hex')
+  const hash = createHash('sha256').update(`${PROMPT_VERSION}:${text}`).digest('hex')
   const cacheRef = adminDb
     ? adminDb.collection('transcript_cache').doc(cacheDocId(user.uid, hash))
     : null
@@ -184,6 +187,9 @@ Important Rules:
 7. Credits should be in the format (X.X) where X.X is the number of credits (like 0.5, 1.0, 1.5, etc.)
 8. NOTE: Some transcripts may have a course code that has "YC" appended to the end. Remove this in your output. Example: if MENG 185YC is obtained, output it as MENG 185.
 9. Distributional designations (optional): Yale transcripts often list area/skill tags near each course. When present on the transcript, append them in square brackets after the credits, comma-separated. Valid tags: Hu, So, Sc, QR, WR, L1, L2, L3, L4, L5 (case-sensitive). Examples: [QR], [Hu, WR], [L1]. Only include tags explicitly shown on the transcript for that course — do NOT infer or invent tags from the course subject or department. If the transcript shows no distributionals for a course, omit the brackets entirely or use [].
+
+10. Copy the grade exactly as the transcript prints it. Besides letter grades, a completed course can show P (Pass), CR (Credit), F, W or NM. These are grades, so keep them; never write In Progress for them.
+11. ABX (postponed final exam), TI and INC are temporary marks printed where a grade would go. Output the mark itself, not In Progress. Example: - ECON 115: Introductory Microeconomics — ABX (1.0) [So]
 
 Never output the same course twice for the same semester.
 

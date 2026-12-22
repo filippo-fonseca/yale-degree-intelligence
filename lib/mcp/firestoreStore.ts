@@ -1,5 +1,6 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import type { Course } from "@/lib/types";
+import { withGradeStatus } from "@/lib/grades";
 import { syncFriendsPublicDataFor } from "@/lib/server/friendsPublicSync";
 import type { DegreeStore, NewCourse, UserDoc } from "./store";
 import { NotFoundError } from "./store";
@@ -76,7 +77,7 @@ export class FirestoreDegreeStore implements DegreeStore {
       .collection("courses")
       .where("userId", "==", this.uid)
       .get()
-      .then((snap) => snap.docs.map((d) => ({ ...(d.data() as Course), id: d.id })));
+      .then((snap) => snap.docs.map((d) => withGradeStatus({ ...(d.data() as Course), id: d.id })));
     try {
       // A fresh array each time, so a caller sorting or filtering in place
       // cannot change what the next caller sees.

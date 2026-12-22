@@ -13,6 +13,7 @@
 // graduation, with no gaps in between.
 
 import type { Course } from "./types";
+import { statusForGrade } from "./grades";
 import {
   compareTermNames,
   formatTerm,
@@ -28,9 +29,9 @@ export interface PlanSemester {
   courses: Course[];
 }
 
-/** False for a null grade and for the parser's "In Progress" placeholder. */
+/** False for no grade, the parser's "In Progress" placeholder, and ABX. */
 function hasRealGrade(course: Course): boolean {
-  return course.grade != null && course.grade !== "In Progress";
+  return statusForGrade(course.grade) === "completed";
 }
 
 /** `"Fall 2026"` for a Fall or Spring course; null for summer and odd terms. */

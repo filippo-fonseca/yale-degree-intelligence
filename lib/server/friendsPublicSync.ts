@@ -1,4 +1,6 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { withGradeStatus } from "@/lib/grades";
+import type { Course } from "@/lib/types";
 import {
   effectiveDistributionals,
   hasStoredDistributionals,
@@ -88,7 +90,11 @@ export async function syncFriendsPublicDataFor(
     .where("userId", "==", userId)
     .get();
 
-  const courses = coursesSnapshot.docs.map((doc) => doc.data());
+  const courses = coursesSnapshot.docs.map((doc) => {
+    // The stored shape is loosely typed here; only the status can change.
+    const data = doc.data();
+    return { ...data, status: withGradeStatus(data as Course).status } as typeof data;
+  });
 
   // Build public courses array (NO GRADES)
   // Include ALL courses including skipped ones (they count toward requirements)

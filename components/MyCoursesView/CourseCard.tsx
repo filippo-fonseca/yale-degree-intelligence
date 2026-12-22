@@ -3,13 +3,15 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { FiEdit3, FiTrash2 } from "react-icons/fi";
 import { Course } from "@/lib/types";
+import { isTemporaryMark } from "@/lib/grades";
 import { getDistPillStyle } from "@/lib/constants";
 import { getGPAColor } from "@/lib/utils/utils";
 import { getCourseNameFromCode } from "@/lib/courseCatalog";
 import { effectiveDistributionals } from "@/lib/utils/effectiveDistributionals";
 import {
-  CREDIT_D_FAIL_DIST_NOTE,
-  isCreditDFailCourse,
+  isNonLetterCreditCourse,
+  nonLetterDistNote,
+  nonLetterShortLabel,
 } from "@/lib/utils/creditDFail";
 
 interface CourseCardProps {
@@ -80,7 +82,9 @@ export function CourseCard({
   const gradeBadge =
     course.status === "completed" && !course.skipped && course.grade
       ? course.grade
-      : badgeText;
+      : !course.skipped && isTemporaryMark(course.grade)
+        ? `${course.grade}, grade pending`
+        : badgeText;
 
   const gradeColor =
     course.status === "completed" && !course.skipped && course.grade
@@ -88,9 +92,9 @@ export function CourseCard({
       : "";
 
   const distributionals = effectiveDistributionals(course);
-  // Yale counts no Credit/D/Fail course toward distributionals, so its tags
+  // Yale counts no Credit/D/Fail or pass/fail course toward distributionals, so its tags
   // stay visible but read as struck through.
-  const distNotCounted = isCreditDFailCourse(course);
+  const distNotCounted = isNonLetterCreditCourse(course);
   const selectorOpen = distSelectorCourseId === course.id;
 
   return (
@@ -184,7 +188,7 @@ export function CourseCard({
                     className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${getDistPillStyle(d)} ${
                       distNotCounted ? "opacity-50 line-through" : ""
                     }`}
-                    title={distNotCounted ? CREDIT_D_FAIL_DIST_NOTE : undefined}
+                    title={distNotCounted ? nonLetterDistNote(course.grade) : undefined}
                   >
                     {d}
                   </span>
@@ -192,9 +196,9 @@ export function CourseCard({
                 {distNotCounted && (
                   <span
                     className="text-[10px] text-gray-400 dark:text-gray-500"
-                    title={CREDIT_D_FAIL_DIST_NOTE}
+                    title={nonLetterDistNote(course.grade)}
                   >
-                    Cr/D/F, not counted
+                    {nonLetterShortLabel(course.grade)}, not counted
                   </span>
                 )}
               </>

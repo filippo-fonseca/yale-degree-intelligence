@@ -50,6 +50,16 @@ export const RELEASES: Release[] = [
         ],
       },
       {
+        title: "Grades",
+        items: [
+          "P (Pass) is now a grade, for courses graded pass/fail. It is read from your transcript, and you can pick it when you add or edit a course. A pass earns credit and stays out of your GPA.",
+          "P, CR (Credit/D/Fail) and ABX are also in the Simulator's grade menu, so you can see how taking a course that way affects your projected GPA and requirements.",
+          "Pass/fail courses count toward majors and certificates but not distributionals, since Yale asks for letter grades there. They still appear, marked as not counted.",
+          "A course with an ABX now shows as in progress with its grade pending. Before, it counted as finished and added credit before you had taken the makeup exam. Update the grade once it is in and everything catches up.",
+          "Courses Completed on My stats now includes pass/fail and Credit/D/Fail courses. Before, it counted only courses with a letter grade.",
+        ],
+      },
+      {
         title: "Fixes",
         items: [
           "If you switched majors or dropped a certificate, courses you had assigned to the old program no longer stay stuck there. Before, they could stop counting toward your current major and refuse to be assigned by hand, with a message that a course can count toward at most two programs.",

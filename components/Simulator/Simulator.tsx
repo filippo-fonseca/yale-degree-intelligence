@@ -1167,6 +1167,16 @@ export default function Simulator({
     ];
   }, [planTakenCourses, completedCourses]);
 
+  // Courses taken (or planned) Credit/D/Fail, so the major engine can flag
+  // (or, where a major records a "none" policy, refuse) them.
+  const creditDFailCodes = useMemo<string[]>(
+    () =>
+      [...takenForProjection, ...semesters.flatMap((s) => s.courses)]
+        .filter(isCreditDFailCourse)
+        .map((c) => c.code),
+    [takenForProjection, semesters],
+  );
+
   const planCompletedCodes = useMemo<string[]>(
     () =>
       takenForProjection
@@ -1431,11 +1441,6 @@ export default function Simulator({
     // Taken courses resolve through their stored tags; planned ones through
     // the catalog. Feeds distributional major requirements (e.g. an L4 course).
     const distributionalsFor = distributionalResolverFor(takenForProjection);
-    // Courses taken Credit/D/Fail, so the major engine can flag (or, where a
-    // major records a "none" policy, refuse) them.
-    const creditDFailCodes = takenForProjection
-      .filter(isCreditDFailCourse)
-      .map((c) => c.code);
 
     const {
       policyOptions,
@@ -1618,6 +1623,7 @@ export default function Simulator({
     simulatorManualReqs,
     majorPermanentManualsResolved,
     certificatePermanentManualsResolved,
+    creditDFailCodes,
   ]);
 
   // ------------ Completion transition feedback ------------
@@ -2620,7 +2626,7 @@ export default function Simulator({
                                 {showCourseDistributionals && (
                                   <CourseDistributionalControl
                                     value={effectiveDistributionals(course)}
-                                    creditDFail={isCreditDFailCourse(course)}
+                                    grade={course.grade}
                                     onChange={(codes) =>
                                       updatePlannedCourse(semester.id, course.code, {
                                         distributionals: codes,

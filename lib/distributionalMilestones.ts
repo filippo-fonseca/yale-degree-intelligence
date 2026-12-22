@@ -43,7 +43,7 @@ import {
   withEnglishLanguageRule,
 } from "@/lib/languageRequirement";
 import { effectiveDistributionals } from "@/lib/utils/effectiveDistributionals";
-import { isCreditDFail } from "@/lib/utils/creditDFail";
+import { isCreditDFail, isNonLetterCreditCourse } from "@/lib/utils/creditDFail";
 import { compareTermNames, currentTermName, parseTermName } from "@/lib/academicTerm";
 
 /* -------------------------------------------------------------------------- */
@@ -265,7 +265,7 @@ export type MilestoneEvaluation = {
 const EPS = 1e-9;
 
 /** Grades that are not a passing letter grade, so cannot count on letter basis. */
-const NON_LETTER_GRADES = new Set(["CR", "F", "W", "IN PROGRESS"]);
+const NON_LETTER_GRADES = new Set(["CR", "P", "F", "W", "NM", "IN PROGRESS"]);
 
 function normalizeGrade(grade?: string | null): string {
   return (grade ?? "").trim().toUpperCase();
@@ -291,7 +291,7 @@ function countsAsDone(
 ): boolean {
   if (basis === "enrollment") {
     if (course.status === "in-progress") return true;
-    return course.status === "completed" && !isCreditDFail(course.grade);
+    return course.status === "completed" && !isNonLetterCreditCourse(course);
   }
   return course.status === "completed" && hasPassingLetterGrade(course);
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { FiCheck } from "react-icons/fi";
 import { Course } from "@/lib/types";
+import { gradeOptionLabel, statusForGrade } from "@/lib/grades";
 import { getCourseNameFromCode } from "@/lib/courseCatalog";
 import ModalShell, { ModalHeader } from "@/components/ui/ModalShell";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -90,7 +91,7 @@ export function EditCourseModal({
         semester,
         year,
         credits,
-        status: inProgress ? "in-progress" : "completed",
+        status: statusForGrade(grade),
       });
       toast.success("Course updated");
       onClose();
@@ -150,7 +151,7 @@ export function EditCourseModal({
                 value={grade}
                 options={withStored(GRADES, grade).map((g) => ({
                   value: g,
-                  label: g,
+                  label: gradeOptionLabel(g),
                 }))}
                 onChange={setGrade}
               />

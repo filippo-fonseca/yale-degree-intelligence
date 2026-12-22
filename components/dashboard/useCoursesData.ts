@@ -17,6 +17,8 @@ import {
   resolveCanonicalCode,
 } from "@/lib/courseCatalog";
 import { db } from "@/config/firebase";
+import { withGradeStatus } from "@/lib/grades";
+import { parseTranscriptLine } from "@/lib/transcriptLine";
 import { syncFriendsPublicData } from "@/lib/syncFriendsPublicData";
 import { toggleDistributionalTag } from "@/lib/distributionalTags";
 import { distributionalEditBase } from "@/lib/utils/effectiveDistributionals";
@@ -105,7 +107,9 @@ export function useCoursesData({
       const coursesData: Course[] = [];
 
       querySnapshot.forEach((docSnap) => {
-        coursesData.push({ id: docSnap.id, ...docSnap.data() } as Course);
+        coursesData.push(
+          withGradeStatus({ id: docSnap.id, ...docSnap.data() } as Course),
+        );
       });
 
       setCourses((prevCourses) => {
@@ -135,10 +139,9 @@ export function useCoursesData({
       where("userId", "==", user.uid),
     );
     const snap = await getDocs(q);
-    const freshCourses = snap.docs.map((d) => ({
-      id: d.id,
-      ...d.data(),
-    })) as Course[];
+    const freshCourses = snap.docs.map((d) =>
+      withGradeStatus({ id: d.id, ...d.data() } as Course),
+    );
     await syncFriendsPublicData(user.uid, freshCourses, userProfile, {
       displayName: user.displayName,
       email: user.email,
@@ -236,79 +239,38 @@ export function useCoursesData({
       for (const line of courseLines) {
         if (line.trim() === "") continue;
 
-        const completedMatch = line.match(
-          /^- (.+?): (.+?) — (.+?) \((\d+\.\d+)\)(?: \[(.*?)\])?$/,
+        const parsed = parseTranscriptLine(line);
+        if (!parsed) continue;
+
+        const canonicalCode = resolveCanonicalCode(parsed.code);
+        const courseKey = `${season.trim()}-${year.trim()}-${canonicalCode}-${parsed.grade}`;
+
+        if (seenInThisParse.has(courseKey)) continue;
+        seenInThisParse.add(courseKey);
+
+        const existingCourse = findExistingCourse(
+          season.trim(),
+          year.trim(),
+          parsed.code,
         );
-        if (completedMatch) {
-          const [, rawCode, , grade, credits, distRaw] = completedMatch;
-          const canonicalCode = resolveCanonicalCode(rawCode.trim());
-          const courseKey = `${season.trim()}-${year.trim()}-${canonicalCode}-${grade.trim()}`;
-
-          if (seenInThisParse.has(courseKey)) continue;
-          seenInThisParse.add(courseKey);
-
-          const existingCourse = findExistingCourse(
-            season.trim(),
-            year.trim(),
-            rawCode.trim(),
-          );
-          if (existingCourse) {
-            if (existingCourse.grade !== grade.trim()) {
-              await deleteDoc(doc(db, "courses", existingCourse.docId));
-            } else {
-              continue;
-            }
+        if (existingCourse) {
+          if (existingCourse.grade !== parsed.grade) {
+            await deleteDoc(doc(db, "courses", existingCourse.docId));
+          } else {
+            continue;
           }
-
-          coursesToAdd.push({
-            code: canonicalCode,
-            grade: grade.trim(),
-            semester: season.trim(),
-            year: parseInt(year.trim()),
-            userId: user.uid,
-            status:
-              grade.trim() === "In Progress" ? "in-progress" : "completed",
-            credits: parseFloat(credits),
-            ...distributionalFields(distRaw),
-          });
-          continue;
         }
 
-        const inProgressMatch = line.match(
-          /^- (.+?): (.+?) — (?:In Progress|IP) \((\d+\.\d+)\)(?: \[(.*?)\])?$/,
-        );
-        if (inProgressMatch) {
-          const [, rawCode, , credits, distRaw] = inProgressMatch;
-          const canonicalCode = resolveCanonicalCode(rawCode.trim());
-          const courseKey = `${season.trim()}-${year.trim()}-${canonicalCode}-null`;
-
-          if (seenInThisParse.has(courseKey)) continue;
-          seenInThisParse.add(courseKey);
-
-          const existingCourse = findExistingCourse(
-            season.trim(),
-            year.trim(),
-            rawCode.trim(),
-          );
-          if (existingCourse) {
-            if (existingCourse.grade !== null) {
-              await deleteDoc(doc(db, "courses", existingCourse.docId));
-            } else {
-              continue;
-            }
-          }
-
-          coursesToAdd.push({
-            code: canonicalCode,
-            grade: null,
-            semester: season.trim(),
-            year: parseInt(year.trim()),
-            userId: user.uid,
-            status: "in-progress",
-            credits: parseFloat(credits),
-            ...distributionalFields(distRaw),
-          });
-        }
+        coursesToAdd.push({
+          code: canonicalCode,
+          grade: parsed.grade,
+          semester: season.trim(),
+          year: parseInt(year.trim()),
+          userId: user.uid,
+          status: parsed.status,
+          credits: parsed.credits,
+          ...distributionalFields(parsed.distributionals),
+        });
       }
     }
 

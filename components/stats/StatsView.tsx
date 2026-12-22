@@ -104,11 +104,11 @@ export default function StatsView({ courses }: { courses: Course[] }) {
           color={creditsColor(summary.totalCredits)}
           icon={<BookOpen className="h-3.5 w-3.5" />}
           sub={`${progressToGraduation.toFixed(0)}% to graduation min`}
-          tooltip="Credits from every completed course across all terms, summer included. Credit/D/Fail courses count; failed and withdrawn courses do not."
+          tooltip="Credits from every completed course across all terms, summer included. Pass/fail and Credit/D/Fail courses count once passed; failed, withdrawn and ABX courses do not."
         />
         <StatCard
           label="Courses Completed"
-          value={data.activeCourses.length}
+          value={data.completedCount}
           color="text-violet-600 dark:text-violet-300"
           icon={<Award className="h-3.5 w-3.5" />}
           sub={`${gradeDistribution.reduce((a, g) => a + g.count, 0)} grades recorded`}

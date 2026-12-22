@@ -1,6 +1,6 @@
 import { Course } from "@/lib/types";
 import { courseSubject, normalizeCourseCode } from "@/lib/courseCatalog";
-import { isCreditDFailCourse } from "@/lib/utils/creditDFail";
+import { isNonLetterCreditCourse } from "@/lib/utils/creditDFail";
 import {
   effectiveDistributionals,
   type DistributionalCourseLike,
@@ -222,7 +222,7 @@ export const buildLanguageTracks = (
         ? ENGLISH_LANGUAGE_TRACK
         : courseSubject(course.code) || UNKNOWN_SUBJECT;
       const entry = bySubject.get(subject) || { counting: {}, crdf: {} };
-      const bucket = isCreditDFailCourse(course) ? entry.crdf : entry.counting;
+      const bucket = isNonLetterCreditCourse(course) ? entry.crdf : entry.counting;
       bucket[level] = [...(bucket[level] || []), course];
       bySubject.set(subject, entry);
     });

@@ -4,6 +4,7 @@ import { RefObject } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiPlus, FiChevronDown, FiRefreshCw } from "react-icons/fi";
 import { Course } from "@/lib/types";
+import { isTemporaryMark } from "@/lib/grades";
 import { isPastTerm } from "@/lib/academicTerm";
 import { getSemesterAccent } from "./helpers";
 import { CardBoop } from "./CardBoop";
@@ -148,11 +149,15 @@ export function SemesterCourseList({
           const accent = getSemesterAccent(season, hasInProgress);
           // Courses imported mid-term stay "in progress" until grades come
           // in, so a finished term can sit here looking current. Say so, and
-          // point at the two ways to bring it up to date.
-          const termEnded = hasInProgress && isPastTerm(semester);
+          // point at the two ways to bring it up to date. An ABX is expected to
+          // outlast its term, so it is not stale.
           const staleCount = semCourses.filter(
-            (c) => c.status === "in-progress" && !c.skipped,
+            (c) =>
+              c.status === "in-progress" &&
+              !c.skipped &&
+              !isTemporaryMark(c.grade),
           ).length;
+          const termEnded = staleCount > 0 && isPastTerm(semester);
 
           return (
             <motion.div

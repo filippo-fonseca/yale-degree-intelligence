@@ -21,6 +21,7 @@ import {
 } from "@/lib/types";
 import CompoundLogo from "@/components/ui/CompoundLogo";
 import { useAuth } from "@/context/AuthContext";
+import { withGradeStatus } from "@/lib/grades";
 import { useRouter } from "next/navigation";
 import { FiArrowLeft } from "react-icons/fi";
 import Link from "next/link";
@@ -117,10 +118,9 @@ export default function UserProfilePage() {
           const coursesSnapshot = await getDocs(
             query(collection(db, "courses"), where("userId", "==", userId)),
           );
-          const coursesData = coursesSnapshot.docs.map((d) => ({
-            id: d.id,
-            ...d.data(),
-          })) as Course[];
+          const coursesData = coursesSnapshot.docs.map((d) =>
+            withGradeStatus({ id: d.id, ...d.data() } as Course),
+          );
           setCourses(coursesData);
 
           const publicDataDoc = await getDoc(

@@ -1,5 +1,6 @@
 import { Course } from "@/lib/types";
 import { gradePoints } from "@/lib/constants";
+import { isTemporaryMark } from "@/lib/grades";
 import { computeGPA, GPAEntry } from "@/lib/gpa";
 
 /** Completed course with a valid grade and positive credits — counts toward GPA. */
@@ -22,8 +23,8 @@ export function getInProgressCount(courses: Course[]): number {
   return courses.filter((c) => !c.skipped && c.status === "in-progress").length;
 }
 
-/** Grades on a completed course that earn no credit (failed or withdrawn). */
-const NO_CREDIT_GRADES = new Set(["F", "W"]);
+/** Marks on a completed course that earn no credit: failed, withdrawn, no mark. */
+const NO_CREDIT_GRADES = new Set(["F", "W", "NM"]);
 
 /**
  * Credits earned across every term, summer included. Counts any completed,
@@ -35,7 +36,7 @@ export function getEarnedCredits(courses: Course[]): number {
   for (const c of courses) {
     if (c.skipped || c.status !== "completed") continue;
     const grade = (c.grade ?? "").trim().toUpperCase();
-    if (NO_CREDIT_GRADES.has(grade)) continue;
+    if (NO_CREDIT_GRADES.has(grade) || isTemporaryMark(grade)) continue;
     if (typeof c.credits === "number" && c.credits > 0) total += c.credits;
   }
   return Math.round(total * 100) / 100;

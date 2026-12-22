@@ -4,6 +4,8 @@ import { isAdminEmail } from "@/lib/admin";
 import { isAuthError, requireAuth } from "@/lib/apiAuth";
 import { getCourseDepartmentFromCode } from "@/lib/courseCatalog";
 import { gradePoints } from "@/lib/constants";
+import { withGradeStatus } from "@/lib/grades";
+import type { Course } from "@/lib/types";
 
 type AnyRecord = Record<string, any>;
 
@@ -64,10 +66,9 @@ export async function GET(req: NextRequest) {
     id: doc.id,
     ...(doc.data() as AnyRecord),
   }));
-  const courses: AnyRecord[] = coursesSnap.docs.map((doc) => ({
-    id: doc.id,
-    ...(doc.data() as AnyRecord),
-  }));
+  const courses: AnyRecord[] = coursesSnap.docs.map((doc) =>
+    withGradeStatus({ id: doc.id, ...doc.data() } as AnyRecord & Course),
+  );
   const friendsPublic = friendsPublicSnap.docs.map((doc) => doc.data() as AnyRecord);
 
   // The true user total lives in Firebase Auth, not the Firestore `users`

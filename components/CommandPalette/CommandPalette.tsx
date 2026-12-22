@@ -27,6 +27,7 @@ import {
   Award,
 } from "lucide-react";
 import { Course } from "@/lib/types";
+import { isTemporaryMark } from "@/lib/grades";
 import { ALL_COURSES, getCourseNameFromCode } from "@/lib/courseCatalog";
 import { majorRequirements, MAJORS } from "@/lib/majors";
 import {
@@ -220,7 +221,9 @@ export default function CommandPalette({
         const name = getCourseNameFromCode(c.code) || "Course";
         const status =
           c.status === "in-progress"
-            ? "In progress"
+            ? isTemporaryMark(c.grade)
+              ? c.grade!
+              : "In progress"
             : c.grade
               ? c.grade
               : "Completed";

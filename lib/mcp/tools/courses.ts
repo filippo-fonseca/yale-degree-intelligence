@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Course, ManualRequirement } from "@/lib/types";
+import { COURSE_GRADES, statusForGrade } from "@/lib/grades";
 import { getCourseInfo } from "@/lib/courseCatalog";
 import { compareTermNames, currentTermName } from "@/lib/academicTerm";
 import type { NewCourse } from "../store";
@@ -8,12 +9,12 @@ import { DISTRIBUTIONAL_CODES, findCourse, normalizeCode, requireProgram } from 
 import { ToolError, defineTool, writeAnnotations } from "./types";
 import { dryRunField, performWrite } from "./write";
 
-/** The grades the manual entry modal offers, minus "In Progress" (that is null). */
-export const LETTER_GRADES = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "CR", "ABX"] as const;
 
 const gradeField = z
-  .union([z.enum(LETTER_GRADES), z.null()])
-  .describe('Letter grade, "CR" for Credit, or null for a course in progress.');
+  .union([z.enum(COURSE_GRADES as [string, ...string[]]), z.null()])
+  .describe(
+    'Letter grade, "P" for a pass on a pass/fail course, "CR" for Credit on Credit/D/Fail, "ABX" for a postponed final exam (stays in progress, no credit yet), or null for a course in progress.',
+  );
 
 const courseRef = {
   course_id: z.string().optional().describe("The id from list_courses. Preferred."),
@@ -94,7 +95,7 @@ export const addCourses = defineTool({
           semester: term.semester,
           year: term.year,
           userId: ctx.access.uid,
-          status: input.grade === null ? "in-progress" : "completed",
+          status: statusForGrade(input.grade),
           credits: creditsFor(code, input.credits),
         };
         const prior = byKey.get(key);
@@ -130,7 +131,7 @@ export const updateCourse = defineTool({
   name: "update_course",
   title: "Edit a transcript course",
   description:
-    "Changes a course's grade, term, credits or (for non-catalog codes) name. Setting the grade to null marks it in progress; a letter grade marks it completed.",
+    "Changes a course's grade, term, credits or (for non-catalog codes) name. Setting the grade to null or ABX marks it in progress; any other grade marks it completed.",
   scope: "write",
   annotations: writeAnnotations({ destructive: false, idempotent: true }),
   input: {
@@ -152,7 +153,7 @@ export const updateCourse = defineTool({
       const changes: string[] = [];
       if (args.grade !== undefined && args.grade !== course.grade) {
         patch.grade = args.grade;
-        patch.status = args.grade === null ? "in-progress" : "completed";
+        patch.status = statusForGrade(args.grade);
         changes.push(`grade ${args.grade ?? "in progress"}`);
       }
       if (args.term !== undefined) {

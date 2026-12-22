@@ -217,13 +217,13 @@ Adds taken or in-progress courses to My Courses, as the app's manual entry does.
 
 *Edit a transcript course* · write · idempotent
 
-Changes a course's grade, term, credits or (for non-catalog codes) name. Setting the grade to null marks it in progress; a letter grade marks it completed.
+Changes a course's grade, term, credits or (for non-catalog codes) name. Setting the grade to null or ABX marks it in progress; any other grade marks it completed.
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
 | `course_id` | string | no | The id from list_courses. Preferred. |
 | `code` | string | no | Course code, when it appears on the transcript only once. |
-| `grade` | `"A"` \| `"A-"` \| `"B+"` \| `"B"` \| `"B-"` \| `"C+"` \| `"C"` \| `"C-"` \| `"D+"` \| `"D"` \| `"D-"` \| `"F"` \| `"CR"` \| `"ABX"` \| null | no | Letter grade, "CR" for Credit, or null for a course in progress. |
+| `grade` | `"A"` \| `"A-"` \| `"B+"` \| `"B"` \| `"B-"` \| `"C+"` \| `"C"` \| `"C-"` \| `"D+"` \| `"D"` \| `"D-"` \| `"F"` \| `"P"` \| `"CR"` \| `"ABX"` \| null | no | Letter grade, "P" for a pass on a pass/fail course, "CR" for Credit on Credit/D/Fail, "ABX" for a postponed final exam (stays in progress, no credit yet), or null for a course in progress. |
 | `term` | string | no |  |
 | `credits` | number | no | Defaults to the catalog's credits, else 1. (min 0, max 4) |
 | `name` | string | no | A display name; "" restores the catalog name. (≤ 120 chars) |

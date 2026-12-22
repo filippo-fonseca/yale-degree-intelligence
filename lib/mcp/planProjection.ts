@@ -152,7 +152,9 @@ export function projectPlan(
   }
 
   const distributionalsFor = distributionalResolverFor(ctx.takenForProjection);
-  const creditDFailCodes = ctx.takenForProjection.filter(isCreditDFailCourse).map((c) => c.code);
+  const creditDFailCodes = [...ctx.takenForProjection, ...ctx.semesters.flatMap((s) => s.courses)]
+    .filter(isCreditDFailCourse)
+    .map((c) => c.code);
   const { policyOptions, majorManuals, certificateManuals, certificateOnlyPlannedCodes } =
     buildSimulatorPolicyInputs(majorIds, certificateIds, simulatorManuals, ctx.plannedCodes);
   const claimContext = buildProgramClaimContext(ctx.takenForProjection, policyOptions);

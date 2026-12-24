@@ -33,6 +33,7 @@ interface DashboardTabPanelsProps {
   onSelectMajor: (major: string) => void;
   onSelectCertificate: (certificate: string) => void;
   onOpenSettings: () => void;
+  onAddCertificate: (certificate: string) => Promise<void>;
   onManualAdd: (semester?: string) => void;
   onReupload: () => void;
   onUploadSuccess: (extractedText: string) => Promise<void>;
@@ -66,6 +67,7 @@ export function DashboardTabPanels({
   onSelectMajor,
   onSelectCertificate,
   onOpenSettings,
+  onAddCertificate,
   onManualAdd,
   onReupload,
   onUploadSuccess,
@@ -126,6 +128,7 @@ export function DashboardTabPanels({
           getCertificateProgress={getCertificateProgress}
           onRequirementChange={fetchCourses}
           onOpenSettings={onOpenSettings}
+          onAddCertificate={onAddCertificate}
         />
       )}
       {activeTab === "simulator" && userProfile && (

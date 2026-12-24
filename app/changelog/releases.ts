@@ -50,6 +50,15 @@ export const RELEASES: Release[] = [
         ],
       },
       {
+        title: "Distributionals",
+        items: [
+          "The Distributionals page and the Simulator now name the exact course filling each area and skill, with the term you took it or plan to. The milestone chart shows the course on each bar.",
+          "Beside any course that could count in more than one place, a menu lets you choose where it goes. Everything else is matched around your choice, you are told if it leaves a requirement short, and one click goes back to automatic. A change on either page shows on both.",
+          "Matching is smarter. Each course still counts toward only one area or skill, but every match is now worked out again whenever your courses change, so a class from first year moves to another requirement if that helps a later one count. In some schedules a requirement you could have filled used to stay empty.",
+          "Both pages use the same matching, and it takes your planned courses into account. Courses with an F, W or NM no longer fill an area or skill.",
+        ],
+      },
+      {
         title: "Grades",
         items: [
           "P (Pass) is now a grade, for courses graded pass/fail. It is read from your transcript, and you can pick it when you add or edit a course. A pass earns credit and stays out of your GPA.",

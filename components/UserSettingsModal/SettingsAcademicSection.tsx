@@ -104,8 +104,8 @@ export function SettingsAcademicSection({
           Certificates
         </label>
         <p className="text-[10px] text-gray-500 dark:text-gray-400 mb-1.5">
-          Optional. Courses counted for a certificate cannot also count toward
-          majors.
+          Optional. Most let up to two courses also count toward a major, and a
+          few allow none.
         </p>
         {duplicateCertificateError && (
           <div className="mb-1 text-[10px] text-red-400">

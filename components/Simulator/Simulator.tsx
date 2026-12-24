@@ -196,16 +196,15 @@ const getSemesterCredits = (sem: Semester): number =>
 const compareSemesters = compareTermNames;
 
 // A semester is locked once it is strictly earlier than the calendar's current
-// term, so you can't drag courses into a term you already finished. The month
-// math lives in lib/academicTerm.ts; the editability rule is unchanged (Spring
-// locks on June 1, Fall locks on January 1).
+// term, so you can't drag courses into a term you already finished. The dates
+// live in lib/academicTerm.ts: a term locks when Yale's grades for it are due.
 function isPastSemester(semesterName: string) {
   return isPastTerm(semesterName);
 }
 
 // The current term comes from the calendar, never from stored course status.
 // A transcript that still lists spring courses as in-progress does not keep
-// Spring current once June arrives.
+// Spring current once spring grades are due.
 function isCurrentSemester(semesterName: string) {
   return isCurrentTerm(semesterName);
 }

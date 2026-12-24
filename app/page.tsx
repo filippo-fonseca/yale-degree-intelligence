@@ -56,6 +56,7 @@ export default function Home() {
     isBrandNew,
     handleProfileUpdate,
     handleTogglePrereqOverride,
+    handleAddCertificate,
   } = useUserProfile(user);
 
   const {
@@ -371,6 +372,7 @@ export default function Home() {
                 onSelectMajor={setSelectedMajor}
                 onSelectCertificate={setSelectedCertificate}
                 onOpenSettings={() => setShowSettings(true)}
+                onAddCertificate={handleAddCertificate}
                 onManualAdd={openManualEntry}
                 onReupload={() => setShowUpdateModal(true)}
                 onUploadSuccess={parseAndStoreCourses}

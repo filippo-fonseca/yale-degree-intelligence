@@ -33,7 +33,7 @@ export function DistributionalsTabPanel({
     >
       {!hasData ? (
         <TabNeedsCoursesEmpty
-          tabLabel="Distributionals"
+          tab="distributionals"
           onGoToCourses={onGoToCourses}
         />
       ) : (

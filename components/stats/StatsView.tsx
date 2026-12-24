@@ -18,14 +18,20 @@ import {
   StatCard,
   StatCardSkeleton,
   ChartCardSkeleton,
-  EmptyState,
   gpaColor,
   creditsColor,
 } from "./StatsPrimitives";
 import { useStatsDerivedData } from "./useStatsDerivedData";
+import { StatsEmptyState } from "./StatsEmptyState";
 import { StatsChartsGrid } from "./StatsChartsGrid";
 
-export default function StatsView({ courses }: { courses: Course[] }) {
+export default function StatsView({
+  courses,
+  onGoToCourses,
+}: {
+  courses: Course[];
+  onGoToCourses?: () => void;
+}) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const lineChartSx = makeLineChartSx(isDark);
@@ -53,7 +59,12 @@ export default function StatsView({ courses }: { courses: Course[] }) {
         </div>
       );
     }
-    return <EmptyState inProgressCount={data.inProgressCount} />;
+    return (
+      <StatsEmptyState
+        inProgressCount={data.inProgressCount}
+        onGoToCourses={onGoToCourses}
+      />
+    );
   }
 
   const {

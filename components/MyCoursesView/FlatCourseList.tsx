@@ -2,6 +2,7 @@
 
 import { RefObject } from "react";
 import { Course } from "@/lib/types";
+import { GhostButton } from "@/components/ui/ghost-button";
 import { CardBoop } from "./CardBoop";
 import { CourseCard } from "./CourseCard";
 
@@ -30,16 +31,11 @@ export function FlatCourseList({
 }: FlatCourseListProps) {
   if (filteredCourses.length === 0) {
     return (
-      <div className="py-12 text-center">
-        <p className="text-sm text-gray-400 dark:text-gray-500">
+      <div className="rounded-2xl border border-dashed border-black/[0.12] p-8 text-center dark:border-white/[0.12]">
+        <p className="mb-4 font-sf text-sm font-medium text-gray-900 dark:text-gray-100">
           No courses match your filters.
         </p>
-        <button
-          onClick={onClearFilters}
-          className="mt-2 text-xs text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 underline underline-offset-2"
-        >
-          Clear all filters
-        </button>
+        <GhostButton onClick={onClearFilters}>Clear all filters</GhostButton>
       </div>
     );
   }

@@ -26,7 +26,7 @@ export function StatsTabPanel({
     >
       {!hasData ? (
         <TabNeedsCoursesEmpty
-          tabLabel="Academic Stats"
+          tab="stats"
           onGoToCourses={onGoToCourses}
         />
       ) : (
@@ -40,7 +40,7 @@ export function StatsTabPanel({
               trajectory over your time at Yale.
             </p>
           </div>
-          <StatsView courses={courses} />
+          <StatsView courses={courses} onGoToCourses={onGoToCourses} />
         </>
       )}
     </motion.div>

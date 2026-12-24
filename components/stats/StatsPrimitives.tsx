@@ -135,42 +135,6 @@ export function ChartCardSkeleton({ className = "" }: { className?: string }) {
   );
 }
 
-/** Empty state when no GPA-eligible courses exist. */
-export function EmptyState({ inProgressCount = 0 }: { inProgressCount?: number }) {
-  return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.97 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0 }}
-        className="flex flex-col items-center justify-center py-20 text-center gap-4"
-      >
-        <div className="p-4 rounded-2xl bg-gradient-to-br from-violet-500/10 to-blue-500/10 border border-violet-200 dark:border-violet-800/30">
-          <GraduationCap className="h-10 w-10 text-violet-600 dark:text-violet-300" />
-        </div>
-        <div>
-          <p className="text-base font-medium text-gray-800 dark:text-gray-200">
-            No graded courses yet
-          </p>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-xs mx-auto">
-            Add completed courses with grades and credits to see your GPA and
-            charts here.
-          </p>
-          {inProgressCount > 0 && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-              {inProgressCount} course{inProgressCount !== 1 ? "s" : ""} in
-              progress. Stats will appear once graded.
-            </p>
-          )}
-          <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-3">
-            Only you can see your grades.
-          </p>
-        </div>
-      </motion.div>
-    </AnimatePresence>
-  );
-}
-
 export function gpaColor(gpa: number): string {
   if (gpa >= 3.7) return "text-emerald-600 dark:text-emerald-300";
   if (gpa >= 3.3) return "text-blue-600 dark:text-blue-300";

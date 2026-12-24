@@ -195,15 +195,13 @@ export function CertificateDropdown({
           <div className="w-2.5 h-2.5 rounded-full bg-teal-500 mr-2 flex-shrink-0" />
           <div className="min-w-0">
             <div className="text-xs font-medium text-gray-800 dark:text-gray-200 truncate">
-              {value || emptyLabel}
+              {selectedName || value}
             </div>
-            <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate max-w-[200px]">
+            <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
               {value
-                ? `${selectedName}${
-                    category
-                      ? ` · ${CERTIFICATE_CATEGORY_LABELS[category] || category}`
-                      : ""
-                  }`
+                ? category
+                  ? CERTIFICATE_CATEGORY_LABELS[category] || category
+                  : value
                 : "Optional. Add any Yale College certificates"}
             </div>
           </div>
@@ -318,10 +316,11 @@ export function CertificateDropdown({
                               <div className="text-xs font-medium text-gray-800 dark:text-gray-200">
                                 {c.name}
                               </div>
-                              <div className="text-[10px] text-gray-500 dark:text-gray-400">
-                                {c.id}
-                                {c.requiresApplication ? " · application" : ""}
-                              </div>
+                              {c.requiresApplication && (
+                                <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                                  Requires an application
+                                </div>
+                              )}
                               {warning && (
                                 <div className="mt-0.5 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
                                   {warning}

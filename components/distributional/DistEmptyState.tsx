@@ -1,6 +1,5 @@
 "use client";
 
-import { FiGrid } from "react-icons/fi";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 // ─── Empty State ──────────────────────────────────────────────────────────────
@@ -8,8 +7,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 export function DistEmptyState({ onGoToCourses }: { onGoToCourses?: () => void }) {
   return (
     <EmptyState
-      icon={<FiGrid className="text-blue-400 dark:text-blue-300" size={28} />}
-      title="No distributionals tagged yet"
+      label="distributionals"
+      note="none tagged"
+      title="No distributionals yet."
+      titleMuted="Tag a course to start."
       description="Open My courses and tap + assign distributional on a course to start tracking Yale's area and skill requirements."
       primaryAction={
         onGoToCourses

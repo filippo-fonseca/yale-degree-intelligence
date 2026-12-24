@@ -3,10 +3,10 @@
 import type { User } from "firebase/auth";
 import { motion } from "framer-motion";
 import { FiPlus } from "react-icons/fi";
-import { RiAwardFill } from "react-icons/ri";
 import { Course } from "@/lib/types";
 import { CERTIFICATES } from "@/lib/certificates";
 import type { CertificateProgress } from "@/lib/certificates";
+import { CertificateEmptyState } from "./CertificateEmptyState";
 import { CertificateProgressView } from "./dynamicTabs";
 import type { UserProfile } from "./types";
 
@@ -19,6 +19,7 @@ interface CertificateTabPanelProps {
   getCertificateProgress: () => CertificateProgress | null;
   onRequirementChange: () => void;
   onOpenSettings: () => void;
+  onAddCertificate: (certificate: string) => Promise<void>;
 }
 
 export function CertificateTabPanel({
@@ -30,6 +31,7 @@ export function CertificateTabPanel({
   getCertificateProgress,
   onRequirementChange,
   onOpenSettings,
+  onAddCertificate,
 }: CertificateTabPanelProps) {
   const certificates = userProfile?.certificates ?? [];
   const progress = getCertificateProgress();
@@ -47,11 +49,12 @@ export function CertificateTabPanel({
           <h2 className="text-3xl font-medium text-gray-900 dark:text-white">
             {certificates.length > 0
               ? `Your certificate progress, ${user?.displayName?.split(" ")[0]}.`
-              : `Certificates are optional. Add yours anytime.`}
+              : "My certificates"}
           </h2>
           <p className="font-sf text-gray-600 dark:text-gray-300">
-            Track Yale College certificates alongside your major. Courses
-            counted toward a certificate cannot also count toward your major(s).
+            Track Yale College certificates alongside your major. Most let up to
+            two courses also count toward a major, and a few allow none. We
+            apply each certificate&apos;s own rule.
           </p>
         </div>
       )}
@@ -93,23 +96,10 @@ export function CertificateTabPanel({
       )}
 
       {certificates.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center rounded-2xl border border-dashed border-teal-300/50 dark:border-teal-800/50 bg-teal-50/40 dark:bg-teal-950/20 px-6">
-          <RiAwardFill className="text-teal-500 mb-3" size={36} />
-          <p className="text-gray-700 dark:text-gray-200 text-lg font-medium">
-            No certificates yet
-          </p>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 max-w-md">
-            Add up to three Yale College certificates in Settings. We&apos;ll
-            track requirement progress the same way we do for majors, including
-            manual fulfill and skip.
-          </p>
-          <button
-            onClick={onOpenSettings}
-            className="mt-5 px-4 py-2 rounded-xl bg-teal-600 text-white text-sm hover:bg-teal-700 transition-colors"
-          >
-            Add certificates in Settings
-          </button>
-        </div>
+        <CertificateEmptyState
+          userMajors={userProfile?.majors ?? []}
+          onAddCertificate={onAddCertificate}
+        />
       ) : progress ? (
         <CertificateProgressView
           selectedCertificate={selectedCertificate}
@@ -121,7 +111,7 @@ export function CertificateTabPanel({
         />
       ) : (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <p className="text-gray-500 dark:text-gray-400 text-lg">
+          <p className="font-sf text-sm text-gray-400 dark:text-gray-500">
             {!selectedCertificate
               ? "Please select a certificate to view your progress."
               : "Loading your certificate progress..."}

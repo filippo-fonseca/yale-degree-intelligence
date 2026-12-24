@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Course } from "@/lib/types";
 import { FiPlus } from "react-icons/fi";
 import { MAJORS } from "@/lib/majors";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { MajorProgressView } from "./dynamicTabs";
 import { SharedCoursesConflictManager } from "./SharedCoursesConflictManager";
 import type { UserProfile } from "./types";
@@ -43,7 +44,7 @@ export function MajorTabPanel({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      {user && userProfile && (
+      {user && userProfile && userProfile.majors?.length > 0 && (
         <div className="mb-6">
           <h2 className="text-3xl font-medium text-gray-900 dark:text-white">
             This is how you&apos;re doing for your{" "}
@@ -105,12 +106,19 @@ export function MajorTabPanel({
           userMajors={userProfile?.majors ?? []}
           userCertificates={userProfile?.certificates ?? []}
         />
+      ) : !selectedMajor ? (
+        <EmptyState
+          label="majors"
+          note="none yet"
+          title="Tell us your major,"
+          titleMuted="and we'll track the rest."
+          description="Add your major in Settings and this page shows every requirement: what's done, what's in progress, and what's left."
+          primaryAction={{ label: "Add a major", onClick: onOpenSettings }}
+        />
       ) : (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <p className="text-gray-500 dark:text-gray-400 text-lg">
-            {!selectedMajor
-              ? "Please select a major to view your progress."
-              : "Loading your major progress..."}
+          <p className="font-sf text-sm text-gray-400 dark:text-gray-500">
+            Loading your major progress...
           </p>
         </div>
       )}

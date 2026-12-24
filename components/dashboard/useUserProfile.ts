@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
-import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "@/config/firebase";
 import type { UserProfile } from "./types";
 
@@ -113,6 +113,17 @@ export function useUserProfile(user: User | null) {
     }
   };
 
+  // Writes only the certificate list, and lets a failure reach the caller so
+  // the screen that asked can say so. The profile listener picks up the result.
+  const handleAddCertificate = async (certificate: string) => {
+    if (!user) return;
+    await setDoc(
+      doc(db, "users", user.uid),
+      { certificates: arrayUnion(certificate), updatedAt: new Date() },
+      { merge: true },
+    );
+  };
+
   return {
     userProfile,
     profileLoading,
@@ -125,5 +136,6 @@ export function useUserProfile(user: User | null) {
     isBrandNew,
     handleProfileUpdate,
     handleTogglePrereqOverride,
+    handleAddCertificate,
   };
 }

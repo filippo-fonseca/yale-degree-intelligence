@@ -72,6 +72,15 @@ export const RELEASES: Release[] = [
         ],
       },
       {
+        title: "Getting started",
+        items: [
+          "You can now add your first certificate right from My certificates: press the button, pick one, and its progress appears. Before, the button sent you to Settings to find it yourself.",
+          "The screens you see before a page has anything to show, in My certificates, My stats, Distributionals and Friends, now match the rest of the app and say what each page will give you.",
+          "The certificate picker shows full certificate names instead of internal codes, and notes which ones require an application.",
+          "Settings, the tutorial and My certificates now describe overlap correctly: most certificates let up to two courses also count toward a major, and a few allow none.",
+        ],
+      },
+      {
         title: "Fixes",
         items: [
           "If you switched majors or dropped a certificate, courses you had assigned to the old program no longer stay stuck there. Before, they could stop counting toward your current major and refuse to be assigned by hand, with a message that a course can count toward at most two programs.",

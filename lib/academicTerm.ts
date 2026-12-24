@@ -1,10 +1,11 @@
 // Canonical academic-term math. Every surface that needs to know "what term is
 // it right now" must go through here, so the app never disagrees with itself.
 //
-// The rule, in one line: January through May is Spring of that year, June
-// through December is Fall of that year. The flip happens on June 1, so once
-// the spring term has ended the app already treats Fall as the current term
-// instead of leaving the student parked in a semester they finished.
+// The rule, in one line: a term stays current until Yale's grades for it are
+// due, and the next one takes over at that moment. Fall 2026 ends on January 4,
+// 2027 at 5 p.m.; Spring 2027 ends on May 19, 2027 at 5 p.m. The same moment
+// starts the prompt to update grades (lib/ungradedCourses.ts), so the app never
+// asks about a term it still calls current.
 //
 // This is calendar math only. It says nothing about the stored status of a
 // student's courses; a transcript that still lists spring courses as
@@ -20,13 +21,43 @@ export interface AcademicTerm {
 // Chronological order within a year.
 const TERM_ORDER: Record<Term, number> = { Spring: 0, Fall: 1 };
 
-/** The term the calendar is in on `date` (defaults to now). */
+// Grades are due at 5 p.m. in New Haven, which is UTC-5 in January and UTC-4 in
+// May. Working in UTC gives every device, and the server, the same answer.
+const FALL_DUE_HOUR_UTC = 22;
+const SPRING_DUE_HOUR_UTC = 21;
+
+/**
+ * When grades for `term` are due, for students who are not graduating.
+ *
+ * Fall: the first weekday after January 2, as Yale's instructor handbook puts
+ * it. Spring: seven days after exams end, which is the Wednesday twelve days
+ * before Memorial Day. Both match the registrar's dates for 2024 to 2026, and
+ * fall's for January 2027. If Yale ever departs from the pattern, this is the
+ * one place to change.
+ */
+export function gradesDueAt({ term, year }: AcademicTerm): Date {
+  if (term === "Fall") {
+    const due = new Date(Date.UTC(year + 1, 0, 3, FALL_DUE_HOUR_UTC));
+    while (due.getUTCDay() === 0 || due.getUTCDay() === 6) {
+      due.setUTCDate(due.getUTCDate() + 1);
+    }
+    return due;
+  }
+  const may31 = new Date(Date.UTC(year, 4, 31));
+  const memorialDay = 31 - ((may31.getUTCDay() + 6) % 7);
+  return new Date(Date.UTC(year, 4, memorialDay - 12, SPRING_DUE_HOUR_UTC));
+}
+
+/** The current term on `date` (defaults to now). */
 export function getCurrentTerm(date: Date = new Date()): AcademicTerm {
-  // getMonth() is 0-indexed, so month 5 is June: the first month of Fall.
-  return {
-    term: date.getMonth() < 5 ? "Spring" : "Fall",
-    year: date.getFullYear(),
-  };
+  const year = date.getUTCFullYear();
+  if (date < gradesDueAt({ term: "Fall", year: year - 1 })) {
+    return { term: "Fall", year: year - 1 };
+  }
+  if (date < gradesDueAt({ term: "Spring", year })) {
+    return { term: "Spring", year };
+  }
+  return { term: "Fall", year };
 }
 
 /** `{ term: "Fall", year: 2026 }` becomes `"Fall 2026"`. */
@@ -62,7 +93,7 @@ export function compareTermNames(a: string, b: string): number {
   return TERM_ORDER[pa.term] - TERM_ORDER[pb.term];
 }
 
-/** True when `name` is the term the calendar is in on `date`. */
+/** True when `name` is the current term on `date`. */
 export function isCurrentTerm(name: string, date: Date = new Date()): boolean {
   const parsed = parseTermName(name);
   if (!parsed) return false;

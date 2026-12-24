@@ -66,7 +66,6 @@ import {
   type CertificateProgress,
 } from "@/lib/certificates";
 import type { GPAEntry } from "@/lib/gpa";
-import type { DistTallyInput } from "@/lib/distributionalTally";
 import { isCreditDFailCourse } from "@/lib/utils/creditDFail";
 import {
   evaluateDistributionalMilestones,
@@ -75,7 +74,7 @@ import {
   type MilestoneEvaluation,
 } from "@/lib/distributionalMilestones";
 import {
-  buildDistributionalTallyInputs,
+  matchPlanDistributionals,
   buildMilestoneCourseInputs,
 } from "@/lib/simulatorMilestones";
 import {
@@ -114,6 +113,7 @@ import {
   type CourseRequirementHit,
 } from "@/lib/simulatorRequirementBadges";
 import MilestoneSnapshot from "@/components/distributional/MilestoneSnapshot";
+import { useDistributionalPreferences } from "@/components/distributional/useDistributionalPreferences";
 import { findSharedMajorCourses } from "@/lib/utils/sharedCourses";
 import { ShinyButton } from "@/components/ui/shiny-button";
 import { playPop } from "@/lib/soundEffects";
@@ -196,16 +196,15 @@ const getSemesterCredits = (sem: Semester): number =>
 const compareSemesters = compareTermNames;
 
 // A semester is locked once it is strictly earlier than the calendar's current
-// term, so you can't drag courses into a term you already finished. The month
-// math lives in lib/academicTerm.ts; the editability rule is unchanged (Spring
-// locks on June 1, Fall locks on January 1).
+// term, so you can't drag courses into a term you already finished. The dates
+// live in lib/academicTerm.ts: a term locks when Yale's grades for it are due.
 function isPastSemester(semesterName: string) {
   return isPastTerm(semesterName);
 }
 
 // The current term comes from the calendar, never from stored course status.
 // A transcript that still lists spring courses as in-progress does not keep
-// Spring current once June arrives.
+// Spring current once spring grades are due.
 function isCurrentSemester(semesterName: string) {
   return isCurrentTerm(semesterName);
 }
@@ -351,16 +350,15 @@ export default function Simulator({
     });
   }, []);
 
-  // Profile distributional preferences (mirrors the users/{uid} doc fields the
-  // main DistributionalProgress reads); used to seed the sim from real courses.
-  const [distribAutoAllocate, setDistribAutoAllocate] = useState(true);
-  const [distribOverrides, setDistribOverrides] = useState<
-    Record<string, string>
-  >({});
-  // ENGL 120 counts toward the language requirement instead of WR (set on the
-  // Distributionals page, read here so both surfaces agree).
-  const [englishSatisfiesLanguage, setEnglishSatisfiesLanguage] =
-    useState(false);
+  // The student's distributional choices, shared with the Distributionals page:
+  // a match changed on either one changes on both.
+  const {
+    autoAllocate: distribAutoAllocate,
+    overrides: distribOverrides,
+    englishSatisfiesLanguage,
+    pin: pinDistributional,
+    resetPins: resetDistributionalPins,
+  } = useDistributionalPreferences();
 
   // keep initial snapshot to detect changes
   const initialSemestersRef = useRef<Semester[]>([]);
@@ -726,15 +724,8 @@ export default function Simulator({
         const data = docSnap.exists()
           ? (docSnap.data() as {
               savedPlans?: Plan[];
-              distributionalAutoAllocate?: boolean;
-              distributionalAllocations?: Record<string, string>;
-              englishSatisfiesLanguage?: boolean;
             })
           : null;
-        // Seed the simulator's distributional base from the user's profile prefs.
-        setDistribAutoAllocate(data?.distributionalAutoAllocate ?? true);
-        setDistribOverrides(data?.distributionalAllocations ?? {});
-        setEnglishSatisfiesLanguage(data?.englishSatisfiesLanguage === true);
         let plans = data?.savedPlans ?? [];
         if (plans.length > 0) {
           // Migrate existing users: if no default is set, the newest becomes default.
@@ -1366,9 +1357,9 @@ export default function Simulator({
   // main DistributionalProgress uses and carrying its real credits. Planned
   // coursework used to skip both, so a planned "Hu, WR" course counted twice
   // and a half-credit planned course counted as a whole one.
-  const distributionalAssignments = useMemo<DistTallyInput[]>(
+  const planDistributionals = useMemo(
     () =>
-      buildDistributionalTallyInputs({
+      matchPlanDistributionals({
         taken: takenForProjection,
         semesters,
         auto: distribAutoAllocate,
@@ -2688,7 +2679,9 @@ export default function Simulator({
             />
           }
           gpaTimelineTerms={gpaTimelineTerms}
-          distributionalAssignments={distributionalAssignments}
+          distributionals={planDistributionals}
+          onPinDistributional={pinDistributional}
+          onResetDistributionalPins={resetDistributionalPins}
           milestoneEvaluation={milestoneEvaluation}
           milestoneSnapshot={
             milestoneEvaluation && (

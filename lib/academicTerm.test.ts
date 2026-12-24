@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   getCurrentTerm,
+  gradesDueAt,
   formatTerm,
   currentTermName,
   parseTermName,
@@ -9,49 +10,62 @@ import {
   isPastTerm,
 } from "./academicTerm";
 
-// Local dates, since the helper reads local getMonth/getFullYear.
 const at = (year: number, month1Indexed: number, day: number) =>
   new Date(year, month1Indexed - 1, day, 12, 0, 0);
 
+describe("gradesDueAt", () => {
+  it("matches the registrar's published fall deadlines", () => {
+    const due = (year: number) =>
+      gradesDueAt({ term: "Fall", year }).toISOString();
+    expect(due(2024)).toBe("2025-01-03T22:00:00.000Z");
+    expect(due(2025)).toBe("2026-01-05T22:00:00.000Z");
+    expect(due(2026)).toBe("2027-01-04T22:00:00.000Z");
+  });
+
+  it("matches the registrar's published spring deadlines", () => {
+    const due = (year: number) =>
+      gradesDueAt({ term: "Spring", year }).toISOString();
+    expect(due(2024)).toBe("2024-05-15T21:00:00.000Z");
+    expect(due(2025)).toBe("2025-05-14T21:00:00.000Z");
+    expect(due(2026)).toBe("2026-05-13T21:00:00.000Z");
+  });
+
+  it("projects May 19 for spring 2027", () => {
+    expect(gradesDueAt({ term: "Spring", year: 2027 }).toISOString()).toBe(
+      "2027-05-19T21:00:00.000Z",
+    );
+  });
+});
+
 describe("getCurrentTerm", () => {
-  it("treats January through May as Spring of that year", () => {
-    for (const month of [1, 2, 3, 4, 5]) {
-      expect(getCurrentTerm(at(2026, month, 15))).toEqual({
-        term: "Spring",
-        year: 2026,
-      });
+  it("is Spring from mid January to early May", () => {
+    for (const month of [1, 2, 3, 4]) {
+      expect(currentTermName(at(2026, month, 15))).toBe("Spring 2026");
     }
+    expect(currentTermName(at(2026, 5, 10))).toBe("Spring 2026");
   });
 
-  it("treats June through December as Fall of that year", () => {
+  it("is Fall from late May through December", () => {
     for (const month of [6, 7, 8, 9, 10, 11, 12]) {
-      expect(getCurrentTerm(at(2026, month, 15))).toEqual({
-        term: "Fall",
-        year: 2026,
-      });
+      expect(currentTermName(at(2026, month, 15))).toBe("Fall 2026");
     }
+    expect(currentTermName(at(2026, 5, 20))).toBe("Fall 2026");
   });
 
-  it("flips from Spring to Fall between May 31 and June 1", () => {
-    expect(getCurrentTerm(at(2026, 5, 31))).toEqual({
-      term: "Spring",
-      year: 2026,
-    });
-    expect(getCurrentTerm(at(2026, 6, 1))).toEqual({
-      term: "Fall",
-      year: 2026,
-    });
+  it("stays in Fall over New Year, until grades are due", () => {
+    expect(currentTermName(at(2026, 12, 31))).toBe("Fall 2026");
+    expect(currentTermName(at(2027, 1, 1))).toBe("Fall 2026");
+    expect(currentTermName(new Date("2027-01-04T21:59:59Z"))).toBe("Fall 2026");
+    expect(currentTermName(new Date("2027-01-04T22:00:00Z"))).toBe(
+      "Spring 2027",
+    );
   });
 
-  it("rolls the year over between December 31 and January 1", () => {
-    expect(getCurrentTerm(at(2026, 12, 31))).toEqual({
-      term: "Fall",
-      year: 2026,
-    });
-    expect(getCurrentTerm(at(2027, 1, 1))).toEqual({
-      term: "Spring",
-      year: 2027,
-    });
+  it("moves from Spring to Fall when spring grades are due", () => {
+    expect(currentTermName(new Date("2027-05-19T20:59:59Z"))).toBe(
+      "Spring 2027",
+    );
+    expect(currentTermName(new Date("2027-05-19T21:00:00Z"))).toBe("Fall 2027");
   });
 
   it("reports Fall 2026 for the day the bug was reported", () => {
@@ -115,11 +129,11 @@ describe("isCurrentTerm and isPastTerm on 2026-07-21", () => {
     expect(isPastTerm("Spring 2027", today)).toBe(false);
   });
 
-  it("still calls Spring current on May 31 of the same year", () => {
-    const may31 = at(2026, 5, 31);
-    expect(isCurrentTerm("Spring 2026", may31)).toBe(true);
-    expect(isPastTerm("Spring 2026", may31)).toBe(false);
-    expect(isCurrentTerm("Fall 2026", may31)).toBe(false);
+  it("still calls Spring current until its grades are due", () => {
+    const may12 = at(2026, 5, 12);
+    expect(isCurrentTerm("Spring 2026", may12)).toBe(true);
+    expect(isPastTerm("Spring 2026", may12)).toBe(false);
+    expect(isCurrentTerm("Fall 2026", may12)).toBe(false);
   });
 
   it("is false for names it cannot parse", () => {

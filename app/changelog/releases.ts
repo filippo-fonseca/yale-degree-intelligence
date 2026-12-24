@@ -50,8 +50,20 @@ export const RELEASES: Release[] = [
         ],
       },
       {
+        title: "Distributionals",
+        items: [
+          "The Distributionals page and the Simulator now name the exact course filling each area and skill, with the term you took it or plan to. The milestone chart shows the course on each bar.",
+          "Beside any course that could count in more than one place, a menu lets you choose where it goes. Everything else is matched around your choice, you are told if it leaves a requirement short, and one click goes back to automatic. A change on either page shows on both.",
+          "Matching is smarter. Each course still counts toward only one area or skill, but every match is now worked out again whenever your courses change, so a class from first year moves to another requirement if that helps a later one count. In some schedules a requirement you could have filled used to stay empty.",
+          "Both pages use the same matching, and it takes your planned courses into account. Courses with an F, W or NM no longer fill an area or skill.",
+        ],
+      },
+      {
         title: "Grades",
         items: [
+          "When a semester's grades are due at Yale, DegreeIntelligence now reminds you to add yours. Re-upload your unofficial transcript from Yale Hub, or pick your grades from a short list. The reminder stays until every course from that semester has a grade.",
+          "The app now moves to the next semester when Yale's grades are due, instead of on January 1 and June 1. Fall 2026 becomes Spring 2027 on January 4 at 5 p.m., and Spring 2027 is set to become Fall 2027 on May 19.",
+          "Re-uploading a transcript no longer resets a course when its grade comes in. Requirements you assigned by hand, custom names and distributionals stay, and a grade you entered yourself is kept if the transcript does not show one yet.",
           "P (Pass) is now a grade, for courses graded pass/fail. It is read from your transcript, and you can pick it when you add or edit a course. A pass earns credit and stays out of your GPA.",
           "P, CR (Credit/D/Fail) and ABX are also in the Simulator's grade menu, so you can see how taking a course that way affects your projected GPA and requirements.",
           "Pass/fail courses count toward majors and certificates but not distributionals, since Yale asks for letter grades there. They still appear, marked as not counted.",

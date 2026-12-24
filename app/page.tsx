@@ -29,6 +29,9 @@ import { MobileSidebar } from "@/components/dashboard/MobileSidebar";
 import { DesktopSidebar } from "@/components/dashboard/DesktopSidebar";
 import { DashboardTabPanels } from "@/components/dashboard/DashboardTabPanels";
 import { DashboardOverlays } from "@/components/dashboard/DashboardOverlays";
+import { GradePromptBanner } from "@/components/GradePrompt/GradePromptBanner";
+import { GradePromptModal } from "@/components/GradePrompt/GradePromptModal";
+import { useGradePrompt } from "@/components/GradePrompt/useGradePrompt";
 import { useDashboardOverlayActions } from "@/components/dashboard/useDashboardOverlayActions";
 
 export default function Home() {
@@ -79,6 +82,7 @@ export default function Home() {
     parseAndStoreCourses,
     handleManualCourseEntry,
     updateCourse,
+    saveGrades,
     toggleDistributional,
   } = useCoursesData({
     user,
@@ -136,6 +140,22 @@ export default function Home() {
   const { welcomeOpen, setWelcomeOpen, tourOpen, setTourOpen } = useOnboarding(
     user,
     userProfile,
+  );
+
+  // Once a term's grades are due, ask for them until every course has one.
+  // Waits for the profile, which is what decides whether onboarding opens.
+  const gradePrompt = useGradePrompt(
+    user?.uid,
+    courses,
+    !userProfile?.hasSeenV3Welcome ||
+      !userProfile.hasSeenTutorial ||
+      welcomeOpen ||
+      tourOpen ||
+      showMajorSelection ||
+      showSettings ||
+      showUpdateModal ||
+      showManualEntryModal ||
+      commandPaletteOpen,
   );
 
   const [modalOpen, setModalOpen] = useState<{
@@ -263,6 +283,17 @@ export default function Home() {
         }}
       />
 
+      <GradePromptModal
+        open={gradePrompt.open}
+        terms={gradePrompt.terms}
+        onClose={gradePrompt.hide}
+        onReupload={() => {
+          gradePrompt.hide();
+          setShowUpdateModal(true);
+        }}
+        onSave={saveGrades}
+      />
+
       <DashboardBackground />
 
       <div className="relative max-w-7xl mx-auto px-4 lg:px-6">
@@ -316,36 +347,43 @@ export default function Home() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.5 }}
-            className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-clip"
+            className="flex-1 min-w-0 h-full flex flex-col"
           >
-            <DashboardTabPanels
-              activeTab={activeTab}
-              user={user}
-              userProfile={userProfile}
-              courses={courses}
-              hasData={hasData}
-              coursesLoading={coursesLoading}
-              isBrandNew={isBrandNew}
-              selectedMajor={selectedMajor}
-              selectedCertificate={selectedCertificate}
-              friendsEnabled={friendsEnabled}
-              getMajorProgress={getMajorProgress}
-              getCertificateProgress={getCertificateProgress}
-              onTabChange={handleTabChange}
-              onSelectMajor={setSelectedMajor}
-              onSelectCertificate={setSelectedCertificate}
-              onOpenSettings={() => setShowSettings(true)}
-              onAddCertificate={handleAddCertificate}
-              onManualAdd={openManualEntry}
+            <GradePromptBanner
+              terms={gradePrompt.terms}
               onReupload={() => setShowUpdateModal(true)}
-              onUploadSuccess={parseAndStoreCourses}
-              fetchCourses={fetchCourses}
-              updateCourse={updateCourse}
-              toggleDistributional={toggleDistributional}
-              onTogglePrereqOverride={handleTogglePrereqOverride}
-              onToggleFriends={handleToggleFriends}
-              onRegisterNavCheck={registerSimulatorNavCheck}
+              onEnterGrades={gradePrompt.show}
             />
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip">
+              <DashboardTabPanels
+                activeTab={activeTab}
+                user={user}
+                userProfile={userProfile}
+                courses={courses}
+                hasData={hasData}
+                coursesLoading={coursesLoading}
+                isBrandNew={isBrandNew}
+                selectedMajor={selectedMajor}
+                selectedCertificate={selectedCertificate}
+                friendsEnabled={friendsEnabled}
+                getMajorProgress={getMajorProgress}
+                getCertificateProgress={getCertificateProgress}
+                onTabChange={handleTabChange}
+                onSelectMajor={setSelectedMajor}
+                onSelectCertificate={setSelectedCertificate}
+                onOpenSettings={() => setShowSettings(true)}
+                onAddCertificate={handleAddCertificate}
+                onManualAdd={openManualEntry}
+                onReupload={() => setShowUpdateModal(true)}
+                onUploadSuccess={parseAndStoreCourses}
+                fetchCourses={fetchCourses}
+                updateCourse={updateCourse}
+                toggleDistributional={toggleDistributional}
+                onTogglePrereqOverride={handleTogglePrereqOverride}
+                onToggleFriends={handleToggleFriends}
+                onRegisterNavCheck={registerSimulatorNavCheck}
+              />
+            </div>
           </motion.div>
         </div>
       </div>

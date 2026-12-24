@@ -17,8 +17,9 @@ import {
   resolveCanonicalCode,
 } from "@/lib/courseCatalog";
 import { db } from "@/config/firebase";
-import { withGradeStatus } from "@/lib/grades";
+import { statusForGrade, withGradeStatus } from "@/lib/grades";
 import { parseTranscriptLine } from "@/lib/transcriptLine";
+import { transcriptUpdate } from "@/lib/transcriptImport";
 import { syncFriendsPublicData } from "@/lib/syncFriendsPublicData";
 import { toggleDistributionalTag } from "@/lib/distributionalTags";
 import { distributionalEditBase } from "@/lib/utils/effectiveDistributionals";
@@ -205,7 +206,10 @@ export function useCoursesData({
 
     const existingCoursesMap = new Map<
       string,
-      { docId: string; grade: string | null }
+      {
+        docId: string;
+        stored: Pick<Course, "grade" | "distributionals">;
+      }
     >();
     existingSnapshot.docs.forEach((docSnap) => {
       const data = docSnap.data();
@@ -213,7 +217,7 @@ export function useCoursesData({
       const key = `${data.semester}-${data.year}-${canonicalCode}`;
       existingCoursesMap.set(key, {
         docId: docSnap.id,
-        grade: data.grade || null,
+        stored: data as Course,
       });
     });
 
@@ -254,11 +258,17 @@ export function useCoursesData({
           parsed.code,
         );
         if (existingCourse) {
-          if (existingCourse.grade !== parsed.grade) {
-            await deleteDoc(doc(db, "courses", existingCourse.docId));
-          } else {
-            continue;
+          // Updated in place, never replaced, so what the student set on the
+          // course survives picking up its grade.
+          const update = transcriptUpdate(
+            existingCourse.stored,
+            parsed,
+            parseDistributionalsFromBracket(parsed.distributionals),
+          );
+          if (update) {
+            await updateDoc(doc(db, "courses", existingCourse.docId), update);
           }
+          continue;
         }
 
         coursesToAdd.push({
@@ -394,6 +404,26 @@ export function useCoursesData({
     await syncFriendsIfEnabled();
   };
 
+  /** Grade several courses at once, all or nothing. Keyed by course id. */
+  const saveGrades = async (grades: Record<string, string>) => {
+    const batch = writeBatch(db);
+    for (const [courseId, grade] of Object.entries(grades)) {
+      batch.update(doc(db, "courses", courseId), {
+        grade,
+        status: statusForGrade(grade),
+      });
+    }
+    await batch.commit();
+    setCourses((prev) =>
+      prev.map((c) =>
+        grades[c.id]
+          ? { ...c, grade: grades[c.id], status: statusForGrade(grades[c.id]) }
+          : c,
+      ),
+    );
+    await syncFriendsIfEnabled();
+  };
+
   const toggleDistributional = async (courseId: string, dist: string) => {
     const course = courses.find((c) => c.id === courseId);
     if (!course) return;
@@ -433,6 +463,7 @@ export function useCoursesData({
     parseAndStoreCourses,
     handleManualCourseEntry,
     updateCourse,
+    saveGrades,
     toggleDistributional,
   };
 }

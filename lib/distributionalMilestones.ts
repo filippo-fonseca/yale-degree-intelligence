@@ -35,6 +35,7 @@ import {
   ALLOC_REQS,
   allocateDistributionals,
   courseDistCredits,
+  type DistAllocation,
 } from "@/lib/distributionalAllocation";
 import {
   LANG_LEVELS,
@@ -195,6 +196,8 @@ export function termsEnrolledAsOf(
 export type MilestoneCourseInput = {
   id: string;
   code: string;
+  /** Course title, when the course document carries one. Display only. */
+  name?: string;
   credits: number;
   /** Effective distributional tags, e.g. ["Hu", "WR", "L3"]. */
   distributionals: string[];
@@ -433,7 +436,8 @@ const STATUS_ORDER: Record<MilestoneCourseInput["status"], number> = {
   planned: 2,
 };
 
-function sortForDisplay(courses: MilestoneCourseInput[]): MilestoneCourseInput[] {
+/** Settled courses first, then by term, then by code. */
+export function sortForDisplay(courses: MilestoneCourseInput[]): MilestoneCourseInput[] {
   return [...courses].sort(
     (a, b) =>
       STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
@@ -468,6 +472,48 @@ function checkpointNeeds(spec: MilestoneSpec): Record<string, number> {
   return needs;
 }
 
+const GRADUATION_CAPS: Record<string, number> = Object.fromEntries(
+  ALLOC_REQS.map((r) => [r.code, r.target]),
+);
+
+/** Grades that earned nothing, so the course can fill nothing. */
+const NO_CREDIT_GRADES = new Set(["F", "W", "NM"]);
+
+/**
+ * The one whole-plan allocation. The Distributionals page, the Simulator, and
+ * the milestone chart all read it, so they name the same course for the same
+ * requirement. It fills as much as the full plan can, and between equally good
+ * answers it favours courses already completed, then those under way.
+ *
+ * It is worked out for completed courses, then with those under way, then with
+ * the plan, each preferring the answer before it. So a new course reshuffles
+ * earlier matches when that fills more, and leaves them alone when it does not.
+ */
+export function allocateMilestoneCourses(
+  courses: MilestoneCourseInput[],
+  overrides: Record<string, string> = {},
+): DistAllocation {
+  const usable = courses.filter((c) => !NO_CREDIT_GRADES.has(normalizeGrade(c.grade)));
+  const shapedBy = (status: MilestoneCourseInput["status"]) =>
+    usable.filter((c) => c.status === status).map(toCourseShape);
+  const groups = [shapedBy("completed"), shapedBy("in-progress"), shapedBy("planned")];
+  const allocateThrough = (last: number, prefer: Record<string, string>) => {
+    const included = groups.slice(0, last + 1);
+    return allocateDistributionals(included.flat(), {
+      auto: Object.keys(overrides).length === 0,
+      overrides,
+      groups: included,
+      goals: included
+        .map((_, through) => ({ through, caps: GRADUATION_CAPS }))
+        .reverse(),
+      prefer,
+    });
+  };
+  const completed = allocateThrough(0, {});
+  const underWay = allocateThrough(1, completed.reqByCourseKey);
+  return allocateThrough(2, underWay.reqByCourseKey);
+}
+
 /**
  * The done and projected views of one checkpoint, read off ONE allocation.
  *
@@ -479,18 +525,21 @@ function checkpointNeeds(spec: MilestoneSpec): Record<string, number> {
  * "not planned". With one allocation a course counts toward the same
  * requirement in both views.
  *
- * The allocation places settled coursework before planned coursework, and this
- * checkpoint's minimums before the graduation totals, so planned courses never
- * push a completed course out of a slot it can fill.
+ * The allocation covers this checkpoint's minimums before the graduation
+ * totals, and between equally good answers it lets settled coursework fill the
+ * slots, so planned courses never push a completed course out of a slot it can
+ * fill. Remaining ties follow `prefer`, the whole-plan allocation, so a course
+ * only counts differently at an earlier checkpoint when that checkpoint needs it.
  */
 function checkpointSnapshots(args: {
   doneCourses: MilestoneCourseInput[];
   projCourses: MilestoneCourseInput[];
   needs: Record<string, number>;
   overrides: Record<string, string>;
+  prefer: Record<string, string>;
   languagePlacement?: string | null;
 }): { doneSnap: ReqSnapshot; projSnap: ReqSnapshot } {
-  const { doneCourses, projCourses, needs, overrides, languagePlacement } = args;
+  const { doneCourses, projCourses, needs, overrides, prefer, languagePlacement } = args;
   const doneIds = new Set(doneCourses.map((c) => toCourseShape(c).id));
 
   const byKey = new Map<string, MilestoneCourseInput>();
@@ -501,18 +550,18 @@ function checkpointSnapshots(args: {
   });
   const shapedDone = shaped.filter((s) => doneIds.has(s.id));
   const shapedRest = shaped.filter((s) => !doneIds.has(s.id));
-  const graduation = Object.fromEntries(ALLOC_REQS.map((r) => [r.code, r.target]));
 
-  const hasOverrides = Object.keys(overrides).length > 0;
   const alloc = allocateDistributionals(shaped, {
-    auto: !hasOverrides,
+    auto: Object.keys(overrides).length === 0,
     overrides,
-    stages: [
-      { courses: shapedDone, caps: needs },
-      { courses: shapedRest, caps: needs },
-      { courses: shapedDone, caps: graduation },
-      { courses: shapedRest, caps: graduation },
+    groups: [shapedDone, shapedRest],
+    goals: [
+      { through: 1, caps: needs },
+      { through: 0, caps: needs },
+      { through: 1, caps: GRADUATION_CAPS },
+      { through: 0, caps: GRADUATION_CAPS },
     ],
+    prefer,
   });
 
   const build = (
@@ -651,6 +700,8 @@ export function evaluateDistributionalMilestones(input: {
     !!input.englishSatisfiesLanguage,
   );
 
+  const wholePlan = allocateMilestoneCourses(courses, overrides).reqByCourseKey;
+
   type Draft = Omit<MilestoneResult, "isCurrent" | "status"> & {
     deadlineTerm: string | null;
   };
@@ -669,6 +720,7 @@ export function evaluateDistributionalMilestones(input: {
       projCourses,
       needs: checkpointNeeds(spec),
       overrides,
+      prefer: wholePlan,
       languagePlacement: input.languagePlacement,
     });
 
@@ -912,6 +964,7 @@ export function toMilestoneCourseInputs(courses: Course[]): MilestoneCourseInput
       return {
         id: c.id || c.code,
         code: c.code,
+        ...(c.name ? { name: c.name } : {}),
         credits: c.credits,
         distributionals: effectiveDistributionals(c),
         status,

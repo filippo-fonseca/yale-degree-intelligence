@@ -1,57 +1,68 @@
 "use client";
 
-import { FiInfo, FiZap, FiSliders } from "react-icons/fi";
+import { FiAlertTriangle, FiRotateCcw, FiZap } from "react-icons/fi";
 
 // ─── Allocation control ───────────────────────────────────────────────────────
 
+/**
+ * Says how courses are being matched, and, once the student has moved any,
+ * what that costs and how to go back.
+ */
 export function AllocationControl({
-  auto,
-  onToggle,
+  pinnedCount,
+  creditsLost,
+  onReset,
 }: {
-  auto: boolean;
-  onToggle: (next: boolean) => void;
+  pinnedCount: number;
+  /** Credits the student's choices leave unfilled that automatic would fill. */
+  creditsLost: number;
+  onReset: () => void;
 }) {
+  const costly = creditsLost > 0;
+  const Icon = costly ? FiAlertTriangle : FiZap;
   return (
-    <div className="p-3 rounded-xl bg-white dark:bg-transparent dark:bg-gradient-to-br dark:from-gray-900/60 dark:via-gray-900/40 dark:to-gray-950/60 border border-gray-200 dark:border-gray-800/50 shadow-neu flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div className="flex items-start gap-2.5">
-        <FiInfo
-          className="text-purple-500 dark:text-purple-300 mt-0.5 flex-shrink-0"
-          size={15}
+    <div
+      className={`p-2.5 rounded-xl border flex items-start justify-between gap-3 ${
+        costly
+          ? "border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10"
+          : "border-gray-200 dark:border-gray-800/50 bg-gray-50 dark:bg-gray-900/30"
+      }`}
+    >
+      <div className="flex items-start gap-2 min-w-0">
+        <Icon
+          className={`mt-0.5 shrink-0 ${
+            costly
+              ? "text-amber-600 dark:text-amber-300"
+              : "text-purple-500 dark:text-purple-300"
+          }`}
+          size={13}
         />
-        <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-          Some courses are tagged for more than one area or skill, but each
-          course can only count toward <span className="font-medium text-gray-700 dark:text-gray-300">one</span>.
-          {auto
-            ? " Auto-allocate picks the split that satisfies the most requirements."
-            : " Use the dropdowns below to choose where each course counts."}
+        <p
+          className={`text-xs leading-relaxed ${
+            costly
+              ? "text-amber-800 dark:text-amber-200"
+              : "text-gray-500 dark:text-gray-400"
+          }`}
+        >
+          {pinnedCount === 0
+            ? "Each course counts toward one area or skill. Courses are matched automatically to fill as many as possible, and rematched whenever your courses change. Use a course's menu to choose for yourself."
+            : `You chose where ${pinnedCount} ${pinnedCount === 1 ? "course counts" : "courses count"}. Everything else is matched around that.`}
+          {costly &&
+            ` This leaves ${creditsLost} ${
+              creditsLost === 1 ? "credit" : "credits"
+            } unfilled that automatic matching would cover.`}
         </p>
       </div>
-      <div className="inline-flex shrink-0 rounded-lg border border-gray-200 dark:border-gray-800/60 bg-gray-100 dark:bg-gray-900/50 p-0.5">
+      {pinnedCount > 0 && (
         <button
           type="button"
-          onClick={() => onToggle(true)}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md transition-all ${
-            auto
-              ? "bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-600/40"
-              : "text-gray-400 dark:text-gray-500 border border-transparent hover:text-gray-600 dark:hover:text-gray-400"
-          }`}
+          onClick={onReset}
+          className="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-md border border-purple-600/40 bg-purple-500/15 text-purple-600 dark:text-purple-300 hover:bg-purple-500/25 transition-colors"
         >
-          <FiZap size={11} />
-          Auto
+          <FiRotateCcw size={11} />
+          Reset to automatic
         </button>
-        <button
-          type="button"
-          onClick={() => onToggle(false)}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md transition-all ${
-            !auto
-              ? "bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-600/40"
-              : "text-gray-400 dark:text-gray-500 border border-transparent hover:text-gray-600 dark:hover:text-gray-400"
-          }`}
-        >
-          <FiSliders size={11} />
-          Manual
-        </button>
-      </div>
+      )}
     </div>
   );
 }

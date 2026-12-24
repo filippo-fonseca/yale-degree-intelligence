@@ -5,7 +5,7 @@
  * Two things go wrong if the canvas is fed to those surfaces raw.
  *
  * 1. A course may only count toward ONE of the five area/skill requirements,
- *    which is what `allocateDistributionals` decides. Feeding planned courses
+ *    which is what `allocateMilestoneCourses` decides. Feeding planned courses
  *    their raw tag list let a planned "Hu, WR" course count toward both, while
  *    the same course on the transcript counted once.
  * 2. Credits are real numbers. A half-credit planned course fed as a bare tag
@@ -23,13 +23,11 @@
 
 import type { Course } from "@/lib/types";
 import { getCourseCreditsFromCode } from "@/lib/courseCatalog";
-import {
-  ALLOC_REQS,
-  allocateDistributionals,
-  type AllocationStage,
-} from "@/lib/distributionalAllocation";
+import { ALLOC_REQS, filledCredits } from "@/lib/distributionalAllocation";
 import type { DistTallyInput } from "@/lib/distributionalTally";
 import {
+  allocateMilestoneCourses,
+  sortForDisplay,
   toMilestoneCourseInputs,
   type MilestoneCourseInput,
 } from "@/lib/distributionalMilestones";
@@ -141,6 +139,7 @@ export function buildMilestoneCourseInputs(args: {
   ).map(({ course, term }) => ({
     id: course.id || `${term}:${course.code}`,
     code: course.code,
+    ...(course.name ? { name: course.name } : {}),
     credits: planCourseCredits(course),
     distributionals: effectiveDistributionals(course),
     // A course sitting in the calendar's current term is being taken now,
@@ -153,79 +152,116 @@ export function buildMilestoneCourseInputs(args: {
   return [...takenInputs, ...plannedInputs];
 }
 
+/** A course as matched to the one requirement it counts toward. */
+export type MatchedCourse = {
+  key: string;
+  code: string;
+  name?: string;
+  credits: number;
+  status: MilestoneCourseInput["status"];
+  /** e.g. "Fall 2025". Null when the course has no term. */
+  term: string | null;
+  /** Every area/skill requirement this course could count toward. */
+  options: string[];
+  /** The student chose this match, so the allocation works around it. */
+  pinned: boolean;
+  /** The requirement is already full without this course. */
+  extra: boolean;
+};
+
+export type PlanDistributionals = {
+  /** Requirement code -> the exact courses counting toward it, settled first. */
+  matchesByReq: Record<string, MatchedCourse[]>;
+  /** Requirement code -> courses tagged for it that cannot count (Cr/D/F, P). */
+  notCountingByReq: Record<string, Course[]>;
+  tally: DistTallyInput[];
+  /** How many matches the student set by hand. */
+  pinnedCount: number;
+  /** Credits the student's own choices leave unfilled that automatic would fill. */
+  creditsLostToPins: number;
+};
+
 /**
- * The distributional tally feed: one entry per course, carrying the single
- * requirement it was allocated to (plus any language level), its real credits,
- * and whether it is only planned.
- *
- * Courses already taken (or being taken this term) are placed first, so a
- * planned course can never push one of them out of a requirement it fills.
+ * Which course counts toward which distributional, across the whole plan. Both
+ * the Distributionals page and the Simulator render this one result.
  */
-export function buildDistributionalTallyInputs(args: {
+export function matchPlanDistributionals(args: {
   taken: Course[];
   semesters: PlanSemesterLike[];
   auto: boolean;
   overrides: Record<string, string>;
   /** ENGL 120 counts toward the language requirement instead of WR. */
   englishSatisfiesLanguage?: boolean;
-}): DistTallyInput[] {
-  const { taken, semesters, auto, overrides } = args;
-  const english = !!args.englishSatisfiesLanguage;
-
-  const takenCourses = (taken ?? []).filter(isRealCourse);
-  const takenCodes = new Set(takenCourses.map((c) => c.code));
-  const placements = collectPlannedPlacements(semesters, takenCodes);
-
-  // Credits are resolved before allocation so the allocator and the tally
-  // agree on what a half-credit course is worth.
-  const withCredits = (c: Course): Course => ({
-    ...c,
-    credits: planCourseCredits(c),
-  });
-  const settled: Course[] = withEnglishLanguageRule(
-    [
-      ...takenCourses,
-      ...placements.filter((p) => isCurrentTerm(p.term)).map((p) => p.course),
-    ].map(withCredits),
-    english,
+}): PlanDistributionals {
+  const courses = withEnglishLanguageRule(
+    buildMilestoneCourseInputs(args),
+    !!args.englishSatisfiesLanguage,
   );
-  const planned: Course[] = withEnglishLanguageRule(
-    placements
-      .filter((p) => !isCurrentTerm(p.term))
-      .map((p) => withCredits(p.course)),
-    english,
+  const allocation = allocateMilestoneCourses(
+    courses,
+    args.auto ? {} : args.overrides,
   );
-  const courses = [...settled, ...planned];
+  const pinnedCount = Object.keys(allocation.pinnedByCourseKey).length;
+  const creditsLostToPins =
+    pinnedCount === 0
+      ? 0
+      : filledCredits(allocateMilestoneCourses(courses)) - filledCredits(allocation);
 
-  const graduation = Object.fromEntries(
-    ALLOC_REQS.map((r) => [r.code, r.target]),
-  );
-  const stages: AllocationStage[] = [
-    { courses: settled, caps: graduation },
-    { courses: planned, caps: graduation },
-  ];
-  const allocation = allocateDistributionals(courses, {
-    auto,
-    overrides,
-    stages,
+  const matchesByReq: Record<string, MatchedCourse[]> = {};
+  ALLOC_REQS.forEach(({ code: req, target }) => {
+    let running = 0;
+    matchesByReq[req] = sortForDisplay(
+      courses.filter((c) => allocation.reqByCourseKey[c.id] === req),
+    ).map((c) => {
+      const extra = running >= target;
+      running += c.credits;
+      return {
+        key: c.id,
+        code: c.code,
+        name: c.name,
+        credits: c.credits,
+        status: c.status,
+        term: c.term ?? null,
+        options: allocation.optionsByCourseKey[c.id] ?? [],
+        pinned: !!allocation.pinnedByCourseKey[c.id],
+        extra,
+      };
+    });
   });
 
-  const plannedSet = new Set(planned);
-  const entries: DistTallyInput[] = [];
+  const tally: DistTallyInput[] = [];
   courses.forEach((course) => {
-    const req = allocation.reqByCourseKey[allocation.keyOf(course)];
-    // A Credit/D/Fail course counts toward no requirement, language included;
-    // the allocation above already left it out of the five.
+    const req = allocation.reqByCourseKey[course.id];
+    // Language levels are their own axis. A Credit/D/Fail course counts toward
+    // no requirement, language included.
     const languages = countingDistributionals(course).filter((t) =>
       LANGUAGE_LEVELS.has(t),
     );
     const codes = [...(req ? [req] : []), ...languages];
     if (codes.length === 0) return;
-    entries.push({
+    tally.push({
       codes,
       credits: course.credits,
-      ...(plannedSet.has(course) ? { planned: true } : {}),
+      ...(course.status === "planned" ? { planned: true } : {}),
     });
   });
-  return entries;
+
+  return {
+    matchesByReq,
+    notCountingByReq: allocation.creditDFailByReq,
+    tally,
+    pinnedCount,
+    creditsLostToPins,
+  };
+}
+
+/**
+ * The distributional tally feed: one entry per course, carrying the single
+ * requirement it was allocated to (plus any language level), its real credits,
+ * and whether it is only planned.
+ */
+export function buildDistributionalTallyInputs(
+  args: Parameters<typeof matchPlanDistributionals>[0],
+): DistTallyInput[] {
+  return matchPlanDistributionals(args).tally;
 }

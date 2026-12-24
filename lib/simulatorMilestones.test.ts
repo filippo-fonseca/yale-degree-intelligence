@@ -10,9 +10,11 @@ import {
   buildDistributionalTallyInputs,
   buildMilestoneCourseInputs,
   collectPlannedPlacements,
+  matchPlanDistributionals,
   planCourseCredits,
   type PlanSemesterLike,
 } from "@/lib/simulatorMilestones";
+import { evaluateDistributionalMilestones } from "@/lib/distributionalMilestones";
 import { tallyDistributionals } from "@/lib/distributionalTally";
 
 let seq = 0;
@@ -394,5 +396,112 @@ describe("buildDistributionalTallyInputs: Credit/D/Fail", () => {
     expect(counts.Hu).toBeUndefined();
     expect(counts.L3).toBeUndefined();
     expect(counts.So).toBe(1);
+  });
+});
+
+describe("matchPlanDistributionals", () => {
+  const freshman = () =>
+    course({
+      id: "fresh",
+      code: "TEST 1",
+      status: "completed",
+      semester: "Fall",
+      year: 2024,
+      distributionals: ["Hu", "WR"],
+    });
+  const done = (id: string, tags: string[]) =>
+    course({
+      id,
+      code: `TEST ${id}`,
+      status: "completed",
+      semester: "Spring",
+      year: 2025,
+      distributionals: tags,
+    });
+  const codesFor = (
+    result: ReturnType<typeof matchPlanDistributionals>,
+    req: string,
+  ) => result.matchesByReq[req].map((m) => m.code);
+
+  it("moves a freshman-year match when a later course needs its spot", () => {
+    const before = matchPlanDistributionals({
+      taken: [freshman(), done("h1", ["Hu"]), done("h2", ["Hu"])],
+      semesters: [],
+      ...auto,
+    });
+    expect(codesFor(before, "WR")).toEqual(["TEST 1"]);
+
+    // Two later WR-only courses fill writing, and only one Hu remains.
+    const after = matchPlanDistributionals({
+      taken: [freshman(), done("h1", ["Hu"]), done("w1", ["WR"]), done("w2", ["WR"])],
+      semesters: [],
+      ...auto,
+    });
+    expect(codesFor(after, "Hu")).toContain("TEST 1");
+    expect(codesFor(after, "WR")).toEqual(["TEST w1", "TEST w2"]);
+  });
+
+  it("lists every course once, with its term and status", () => {
+    const result = matchPlanDistributionals({
+      taken: [freshman()],
+      semesters: [
+        term("Spring 2099", [
+          course({ id: "p", code: "TEST P", distributionals: ["Hu"] }),
+        ]),
+      ],
+      ...auto,
+    });
+    const all = Object.values(result.matchesByReq).flat();
+    expect(all.map((m) => m.code).sort()).toEqual(["TEST 1", "TEST P"]);
+    expect(all.find((m) => m.code === "TEST 1")).toMatchObject({
+      term: "Fall 2024",
+      status: "completed",
+      options: ["Hu", "WR"],
+    });
+    expect(all.find((m) => m.code === "TEST P")).toMatchObject({
+      term: "Spring 2099",
+      status: "planned",
+    });
+  });
+
+  it("keeps a pinned course put, works around it, and reports the cost", () => {
+    const taken = [freshman(), done("h1", ["Hu"]), done("h2", ["Hu"])];
+    const pinned = matchPlanDistributionals({
+      taken,
+      semesters: [],
+      auto: false,
+      overrides: { "TEST 1": "Hu" },
+    });
+    expect(codesFor(pinned, "Hu")).toContain("TEST 1");
+    expect(pinned.pinnedCount).toBe(1);
+    expect(pinned.creditsLostToPins).toBe(1);
+
+    const flexible = done("flex", ["Hu", "WR"]);
+    const around = matchPlanDistributionals({
+      taken: [freshman(), done("h1", ["Hu"]), flexible],
+      semesters: [],
+      auto: false,
+      overrides: { "TEST 1": "Hu" },
+    });
+    expect(codesFor(around, "WR")).toEqual(["TEST flex"]);
+    expect(around.creditsLostToPins).toBe(0);
+  });
+
+  it("never matches a failed course", () => {
+    const failed = { ...done("f", ["Hu"]), grade: "F" };
+    const result = matchPlanDistributionals({ taken: [failed], semesters: [], ...auto });
+    expect(codesFor(result, "Hu")).toEqual([]);
+  });
+
+  it("names the same course the graduation column of the chart names", () => {
+    const taken = [freshman(), done("h1", ["Hu"]), done("s1", ["Hu", "So"]), done("q1", ["QR", "Sc"])];
+    const result = matchPlanDistributionals({ taken, semesters: [], ...auto });
+    const senior = evaluateDistributionalMilestones({
+      courses: buildMilestoneCourseInputs({ taken, semesters: [] }),
+      graduationYear: 2028,
+    }).milestones[3];
+    senior.slots
+      .filter((s) => s.source && s.req !== "L")
+      .forEach((s) => expect(codesFor(result, s.req)).toContain(s.source));
   });
 });

@@ -24,8 +24,6 @@ const TARGET: Record<string, number> = Object.fromEntries(
   ALLOC_REQS.map((r) => [r.code, r.target]),
 );
 
-const EPS = 1e-9;
-
 /** Credits a course contributes toward a distributional requirement. */
 export function courseDistCredits(course: Course): number {
   return course.credits > 0 ? course.credits : 1;
@@ -49,19 +47,19 @@ export type DistAllocation = {
    * it is tagged for.
    */
   creditDFailByReq: Record<string, Course[]>;
+  /** Stable course key -> requirement, for the courses the student pinned. */
+  pinnedByCourseKey: Record<string, string>;
   /** Stable course key by course (mirror of the key function for callers). */
   keyOf: (course: Course) => string;
 };
 
 /**
- * One pass of the matcher: the courses to place, and how many credits each
- * requirement may hold during this pass. Later passes keep everything earlier
- * passes placed (a placed course can be moved to another requirement it is
- * eligible for, but never unplaced), so ordering the passes ranks the courses.
+ * One thing the allocation tries to maximize: credits filled, up to `caps`, by
+ * the courses in `groups[0..through]`.
  */
-export type AllocationStage = {
-  courses: Course[];
-  /** Credit capacity per requirement. Missing requirements default to 0. */
+export type AllocationGoal = {
+  through: number;
+  /** Credits worth filling per requirement. Missing requirements count for 0. */
   caps: Record<string, number>;
 };
 
@@ -86,37 +84,85 @@ function byCode(a: Course, b: Course): number {
   );
 }
 
+/** Loads are tracked in quarter credits so half-credit courses stay exact. */
+const UNITS = 4;
+const toUnits = (credits: number) => Math.max(1, Math.round(credits * UNITS));
+/** Loads never need to be told apart past the graduation target. */
+const FULL = Math.max(...ALLOC_REQS.map((r) => r.target)) * UNITS;
+const BASE = FULL + 1;
+
+type Loads = number[];
+const encode = (loads: Loads) => loads.reduce((acc, l) => acc * BASE + l, 0);
+
+/** How well `loads` fills `caps`: credits first, then whole credits. */
+function goalScore(loads: Loads, caps: Record<string, number>): number {
+  let units = 0;
+  let whole = 0;
+  loads.forEach((load, i) => {
+    const got = Math.min(load, (caps[ALLOC_REQ_CODES[i]] ?? 0) * UNITS);
+    units += got;
+    whole += Math.floor(got / UNITS);
+  });
+  return units * 100 + whole;
+}
+
+type Path = {
+  loads: Loads;
+  /** Scores of the goals already settled, in goal (priority) order. */
+  scores: number[];
+  /** Courses sitting where `prefer` asked for them. */
+  kept: number;
+  prev: Path | null;
+  /** The requirement the latest course went to. */
+  req: string;
+};
+
+/** Positive when `a` beats `b`. Paths compared this way settled the same goals. */
+function comparePaths(a: Path, b: Path): number {
+  for (let i = 0; i < a.scores.length; i += 1) {
+    const diff = (a.scores[i] ?? 0) - (b.scores[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return a.kept - b.kept;
+}
+
+/** Lower is more even: one credit in each of two areas beats two in one. */
+const unevenness = (loads: Loads) => loads.reduce((sum, l) => sum + l * l, 0);
+
 /**
  * Allocate each course to a single area/skill requirement.
  *
  * - `auto`: ignore overrides and compute the assignment that fills the most
- *   requirement slots.
+ *   requirement credits.
  * - manual (`auto` false): honor `overrides` (course code -> req code) as fixed
- *   assignments, then auto-fill everything else around them.
+ *   assignments, and optimize everything else around them.
  *
- * The fill is a maximum matching, found with augmenting paths: when a course's
- * requirements are all full, a course already sitting in one of them is moved
- * to another requirement it qualifies for, if that frees the room. A greedy
- * pass cannot do that, so a "Hu, WR" course placed first could strand a later
- * Hu-only course with nowhere to go.
+ * The answer is exact, and recomputed from scratch every time: nothing a
+ * course was matched to before holds it in place. It walks the courses keeping
+ * the best way to reach every possible set of requirement totals, so it
+ * finds the split that fills the most whatever the order and however many
+ * half-credit courses there are.
  *
- * `stages` lets a caller rank courses (for example, completed coursework before
- * planned coursework, or one checkpoint's minimums before the graduation
- * totals). Without it there is one stage holding every course at the graduation
- * targets.
+ * `groups` splits the courses by how settled they are (completed before
+ * planned), and `goals` lists what to maximize, most important first. Without
+ * them there is one group holding every course and one goal, the graduation
+ * targets. `prefer` breaks ties between equally good answers, so two related
+ * allocations do not differ for no reason.
  *
- * Courses that cannot be matched into an open slot are still attached to their
- * first eligible requirement as "extra" so nothing silently disappears.
+ * Courses beyond what a requirement needs are still attached to one of theirs
+ * as "extra" so nothing silently disappears.
  */
 export function allocateDistributionals(
   courses: Course[],
   opts: {
     auto: boolean;
     overrides: Record<string, string>;
-    stages?: AllocationStage[];
+    groups?: Course[][];
+    goals?: AllocationGoal[];
+    prefer?: Record<string, string>;
   },
 ): DistAllocation {
-  const { auto, overrides } = opts;
+  const { auto, overrides, prefer = {} } = opts;
 
   const candidates = courses
     .filter((c) => !c.skipped && eligibleOptions(c).length > 0)
@@ -124,124 +170,96 @@ export function allocateDistributionals(
     .sort(byCode);
 
   const optionsByCourseKey: Record<string, string[]> = {};
-  const byKey: Record<string, Course> = {};
+  const pinnedByCourseKey: Record<string, string> = {};
   candidates.forEach((c) => {
     const k = courseKey(c);
     optionsByCourseKey[k] = eligibleOptions(c);
-    byKey[k] = c;
+    const pin = auto ? undefined : overrides[c.code];
+    if (pin && optionsByCourseKey[k].includes(pin)) pinnedByCourseKey[k] = pin;
   });
 
-  const reqByCourseKey: Record<string, string> = {};
-  const load: Record<string, number> = {};
-  const members: Record<string, string[]> = {};
-  ALLOC_REQ_CODES.forEach((c) => {
-    load[c] = 0;
-    members[c] = [];
-  });
-  const fixed = new Set<string>();
+  const choicesFor = (k: string) =>
+    pinnedByCourseKey[k] ? [pinnedByCourseKey[k]] : optionsByCourseKey[k];
 
-  const place = (k: string, req: string) => {
-    reqByCourseKey[k] = req;
-    load[req] += courseDistCredits(byKey[k]);
-    members[req].push(k);
-  };
-  const unplace = (k: string) => {
-    const req = reqByCourseKey[k];
-    if (!req) return;
-    load[req] -= courseDistCredits(byKey[k]);
-    members[req] = members[req].filter((m) => m !== k);
-    delete reqByCourseKey[k];
-  };
+  const groups = opts.groups ?? [candidates];
+  const goals = opts.goals ?? [{ through: groups.length - 1, caps: TARGET }];
 
-  if (!auto) {
-    candidates.forEach((c) => {
-      const k = courseKey(c);
-      const ov = overrides[c.code];
-      if (ov && optionsByCourseKey[k].includes(ov)) {
-        place(k, ov);
-        fixed.add(k);
-      }
-    });
-  }
+  let paths: Path[] = [
+    {
+      loads: ALLOC_REQ_CODES.map(() => 0),
+      scores: goals.map(() => 0),
+      kept: 0,
+      prev: null,
+      req: "",
+    },
+  ];
+  const placedOrder: string[] = [];
+  const seen = new Set<string>();
 
-  let caps: Record<string, number> = { ...TARGET };
-  const room = (req: string) => (caps[req] ?? 0) - load[req];
-
-  /**
-   * Find room for course `k` in one of its requirements, moving other courses
-   * along an augmenting path when every requirement it qualifies for is full.
-   */
-  const tryPlace = (k: string, visited: Set<string>): boolean => {
-    const options = optionsByCourseKey[k];
-    // Prefer the requirement with the most room, so ties spread evenly.
-    const open = options
-      .filter((req) => room(req) > EPS)
-      .sort((a, b) => room(b) - room(a));
-    if (open.length > 0) {
-      place(k, open[0]);
-      return true;
-    }
-    for (const req of options) {
-      if (visited.has(req)) continue;
-      visited.add(req);
-      for (const other of [...members[req]]) {
-        if (fixed.has(other)) continue;
-        // Moving `other` out must actually open room for `k`.
-        if (room(req) + courseDistCredits(byKey[other]) <= EPS) continue;
-        unplace(other);
-        if (tryPlaceElsewhere(other, req, visited)) {
-          place(k, req);
-          return true;
-        }
-        place(other, req);
-      }
-    }
-    return false;
-  };
-
-  /** Re-place a displaced course anywhere except the requirement it left. */
-  const tryPlaceElsewhere = (
-    k: string,
-    leaving: string,
-    visited: Set<string>,
-  ): boolean => {
-    const saved = optionsByCourseKey[k];
-    optionsByCourseKey[k] = saved.filter((r) => r !== leaving);
-    try {
-      return tryPlace(k, visited);
-    } finally {
-      optionsByCourseKey[k] = saved;
-    }
-  };
-
-  // Most-constrained courses first, then a stable order by code.
-  const order = (list: Course[]) =>
-    list
-      .filter((c) => byKey[courseKey(c)])
+  groups.forEach((group, groupIndex) => {
+    const ordered = group
+      .filter((c) => optionsByCourseKey[courseKey(c)])
       .slice()
       .sort(
         (a, b) =>
-          optionsByCourseKey[courseKey(a)].length -
-            optionsByCourseKey[courseKey(b)].length || byCode(a, b),
+          choicesFor(courseKey(a)).length - choicesFor(courseKey(b)).length ||
+          byCode(a, b),
       );
-
-  const stages: AllocationStage[] = opts.stages ?? [
-    { courses: candidates, caps: TARGET },
-  ];
-  stages.forEach((stage) => {
-    caps = { ...stage.caps };
-    order(stage.courses).forEach((c) => {
+    ordered.forEach((c) => {
       const k = courseKey(c);
-      if (reqByCourseKey[k]) return;
-      tryPlace(k, new Set());
+      if (seen.has(k)) return;
+      seen.add(k);
+      placedOrder.push(k);
+      const units = toUnits(courseDistCredits(c));
+      const next = new Map<number, Path>();
+      paths.forEach((path) => {
+        choicesFor(k).forEach((req) => {
+          const i = ALLOC_REQ_CODES.indexOf(req);
+          const loads = path.loads.slice();
+          loads[i] = Math.min(FULL, loads[i] + units);
+          const step: Path = {
+            loads,
+            scores: path.scores,
+            kept: path.kept + (prefer[k] === req ? 1 : 0),
+            prev: path,
+            req,
+          };
+          const id = encode(loads);
+          const rival = next.get(id);
+          if (!rival || comparePaths(step, rival) > 0) next.set(id, step);
+        });
+      });
+      paths = Array.from(next.values());
     });
+    // Everything up to this group is placed, so its goals can be scored. What
+    // comes later only ever adds credits.
+    paths = paths.map((path) => ({
+      ...path,
+      scores: goals.map((goal, i) =>
+        goal.through === groupIndex
+          ? goalScore(path.loads, goal.caps)
+          : path.scores[i],
+      ),
+    }));
   });
 
-  // Anything still unplaced counts as extra credit toward its first option.
-  candidates.forEach((c) => {
-    const k = courseKey(c);
-    if (!reqByCourseKey[k]) place(k, optionsByCourseKey[k][0]);
+  let best = paths[0];
+  paths.forEach((path) => {
+    const diff = comparePaths(path, best);
+    if (
+      diff > 0 ||
+      (diff === 0 && unevenness(path.loads) < unevenness(best.loads))
+    ) {
+      best = path;
+    }
   });
+
+  const reqByCourseKey: Record<string, string> = {};
+  let cursor: Path | null = best;
+  for (let i = placedOrder.length - 1; i >= 0 && cursor; i -= 1) {
+    reqByCourseKey[placedOrder[i]] = cursor.req;
+    cursor = cursor.prev;
+  }
 
   const coursesByReq: Record<string, Course[]> = {};
   ALLOC_REQ_CODES.forEach((c) => {
@@ -272,6 +290,17 @@ export function allocateDistributionals(
     coursesByReq,
     optionsByCourseKey,
     creditDFailByReq,
+    pinnedByCourseKey,
     keyOf: courseKey,
   };
+}
+
+/** Credits an allocation fills across the five requirements, targets capped. */
+export function filledCredits(allocation: DistAllocation): number {
+  return ALLOC_REQS.reduce(
+    (sum, r) =>
+      sum +
+      Math.min(r.target, sumCourseCredits(allocation.coursesByReq[r.code] ?? [])),
+    0,
+  );
 }

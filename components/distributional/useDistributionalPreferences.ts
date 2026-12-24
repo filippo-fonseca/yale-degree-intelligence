@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { db } from "@/config/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -12,6 +12,9 @@ export function useDistributionalPreferences() {
   // ENGL 120 counts toward the language requirement (and not WR) for students
   // whose secondary school taught primarily in another language.
   const [englishSatisfiesLanguage, setEnglishFlag] = useState(false);
+
+  // A choice made before the saved preferences arrive must not be undone by them.
+  const touched = useRef(false);
 
   // Load the user's saved allocation preferences once.
   useEffect(() => {
@@ -26,10 +29,12 @@ export function useDistributionalPreferences() {
           distributionalAllocations?: Record<string, string>;
           englishSatisfiesLanguage?: boolean;
         };
-        if (typeof data.distributionalAutoAllocate === "boolean")
-          setAutoAllocate(data.distributionalAutoAllocate);
-        if (data.distributionalAllocations)
-          setOverrides(data.distributionalAllocations);
+        if (!touched.current) {
+          if (typeof data.distributionalAutoAllocate === "boolean")
+            setAutoAllocate(data.distributionalAutoAllocate);
+          if (data.distributionalAllocations)
+            setOverrides(data.distributionalAllocations);
+        }
         if (typeof data.englishSatisfiesLanguage === "boolean")
           setEnglishFlag(data.englishSatisfiesLanguage);
       } catch {
@@ -41,10 +46,13 @@ export function useDistributionalPreferences() {
     };
   }, [user]);
 
-  const persist = (
+  const apply = (
     nextAuto: boolean,
     nextOverrides: Record<string, string>,
   ) => {
+    touched.current = true;
+    setAutoAllocate(nextAuto);
+    setOverrides(nextOverrides);
     if (!user) return;
     setDoc(
       doc(db, "users", user.uid),
@@ -52,22 +60,29 @@ export function useDistributionalPreferences() {
         distributionalAutoAllocate: nextAuto,
         distributionalAllocations: nextOverrides,
       },
-      { merge: true },
+      // `merge: true` would merge the map key by key, so a removed choice
+      // would come back. Naming the fields replaces each one whole.
+      {
+        mergeFields: ["distributionalAutoAllocate", "distributionalAllocations"],
+      },
     ).catch(() => {
       // non-fatal: UI state is already updated optimistically
     });
   };
 
-  const setAuto = (next: boolean) => {
-    setAutoAllocate(next);
-    persist(next, overrides);
+  /**
+   * Count a course toward one requirement, or pass null to hand it back to
+   * automatic matching. While automatic is on, stored choices are inactive, so
+   * the first pick starts from a clean slate instead of reviving them.
+   */
+  const pin = (courseCode: string, reqCode: string | null) => {
+    const next = autoAllocate ? {} : { ...overrides };
+    if (reqCode) next[courseCode] = reqCode;
+    else delete next[courseCode];
+    apply(Object.keys(next).length === 0, next);
   };
 
-  const reassign = (courseCode: string, reqCode: string) => {
-    const next = { ...overrides, [courseCode]: reqCode };
-    setOverrides(next);
-    persist(autoAllocate, next);
-  };
+  const resetPins = () => apply(true, {});
 
   const setEnglishSatisfiesLanguage = (next: boolean) => {
     setEnglishFlag(next);
@@ -85,8 +100,8 @@ export function useDistributionalPreferences() {
     autoAllocate,
     overrides,
     englishSatisfiesLanguage,
-    setAuto,
-    reassign,
+    pin,
+    resetPins,
     setEnglishSatisfiesLanguage,
   };
 }

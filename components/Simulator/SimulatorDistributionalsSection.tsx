@@ -9,10 +9,10 @@ import {
   FiAlertTriangle,
 } from "react-icons/fi";
 import { getDistPillStyle } from "@/lib/constants";
-import {
-  tallyDistributionals,
-  type DistTallyInput,
-} from "@/lib/distributionalTally";
+import { tallyDistributionals } from "@/lib/distributionalTally";
+import type { PlanDistributionals } from "@/lib/simulatorMilestones";
+import { AllocationControl } from "@/components/distributional/AllocationControl";
+import { MatchedCourseList } from "@/components/distributional/MatchedCourseList";
 import type { MilestoneEvaluation } from "@/lib/distributionalMilestones";
 
 // Per-req progress-bar color, matching the DistributionalProgress palette.
@@ -25,8 +25,11 @@ const REQ_BAR_COLOR: Record<string, string> = {
 };
 
 interface SimulatorDistributionalsSectionProps {
-  /** One entry per course: the requirement it counts toward, and its credits. */
-  assignments: DistTallyInput[];
+  /** Which course counts toward which requirement, across the whole plan. */
+  distributionals: PlanDistributionals;
+  /** Pin a course (by code) to a requirement, or null for automatic. */
+  onPin: (courseCode: string, reqCode: string | null) => void;
+  onResetPins: () => void;
   /** Yale's promotion milestones read against the whole plan, when known. */
   milestoneEvaluation?: MilestoneEvaluation | null;
   /** The milestone chart itself, passed as a slot so this stays a layout. */
@@ -34,7 +37,9 @@ interface SimulatorDistributionalsSectionProps {
 }
 
 export default function SimulatorDistributionalsSection({
-  assignments,
+  distributionals,
+  onPin,
+  onResetPins,
   milestoneEvaluation,
   milestoneSnapshot,
 }: SimulatorDistributionalsSectionProps) {
@@ -54,7 +59,7 @@ export default function SimulatorDistributionalsSection({
   const onTrack =
     currentMilestone?.status === "met" || currentMilestone?.status === "projected";
 
-  const { byRequirement } = tallyDistributionals(assignments ?? []);
+  const { byRequirement } = tallyDistributionals(distributionals.tally);
 
   // Area/skill reqs carry a target; language levels (L1-L5) don't.
   const areaSkillReqs = byRequirement.filter((r) => r.target != null);
@@ -151,7 +156,13 @@ export default function SimulatorDistributionalsSection({
                 </p>
               ) : (
                 <>
+                  <AllocationControl
+                    pinnedCount={distributionals.pinnedCount}
+                    creditsLost={distributionals.creditsLostToPins}
+                    onReset={onResetPins}
+                  />
                   {areaSkillReqs.map((req) => {
+                    const matches = distributionals.matchesByReq[req.key] ?? [];
                     const target = req.target ?? 0;
                     // Only the minimum matters: credit beyond the target is
                     // not shown. Settled credit fills first, planned after it.
@@ -226,6 +237,15 @@ export default function SimulatorDistributionalsSection({
                             }}
                           />
                         </div>
+                        {matches.length > 0 && (
+                          <div className="mt-1.5 mb-3">
+                            <MatchedCourseList
+                              req={req.key}
+                              matches={matches}
+                              onPin={onPin}
+                            />
+                          </div>
+                        )}
                       </div>
                     );
                   })}

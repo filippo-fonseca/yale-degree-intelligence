@@ -4,10 +4,6 @@ import { Course } from "@/lib/types";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMemo, useState } from "react";
 import { FiInfo, FiGrid, FiList } from "react-icons/fi";
-import {
-  allocateDistributionals,
-  sumCourseCredits,
-} from "@/lib/distributionalAllocation";
 import { effectiveDistributionals } from "@/lib/utils/effectiveDistributionals";
 import {
   primaryLanguageTrack,
@@ -25,10 +21,12 @@ import { useDistributionalPreferences } from "./useDistributionalPreferences";
 import MilestoneSnapshot from "./MilestoneSnapshot";
 import {
   evaluateDistributionalMilestones,
-  toMilestoneCourseInputs,
   type DistReqKey,
 } from "@/lib/distributionalMilestones";
-import { buildMilestoneCourseInputs } from "@/lib/simulatorMilestones";
+import {
+  buildMilestoneCourseInputs,
+  matchPlanDistributionals,
+} from "@/lib/simulatorMilestones";
 import type { Plan } from "@/components/Simulator/planTypes";
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -50,8 +48,8 @@ const DistributionalsView = ({
     autoAllocate,
     overrides,
     englishSatisfiesLanguage,
-    setAuto,
-    reassign,
+    pin,
+    resetPins,
     setEnglishSatisfiesLanguage,
   } = useDistributionalPreferences();
 
@@ -69,12 +67,10 @@ const DistributionalsView = ({
   const milestoneEvaluation = useMemo(
     () =>
       evaluateDistributionalMilestones({
-        courses: plan
-          ? buildMilestoneCourseInputs({
-              taken: courses ?? [],
-              semesters: plan.semesters ?? [],
-            })
-          : toMilestoneCourseInputs(courses ?? []),
+        courses: buildMilestoneCourseInputs({
+          taken: courses ?? [],
+          semesters: plan?.semesters ?? [],
+        }),
         graduationYear,
         allocationOverrides: autoAllocate
           ? undefined
@@ -89,6 +85,20 @@ const DistributionalsView = ({
       overrides,
       englishSatisfiesLanguage,
     ],
+  );
+
+  // Which course counts toward which requirement: the same result, from the
+  // same courses, that the Simulator shows.
+  const matched = useMemo(
+    () =>
+      matchPlanDistributionals({
+        taken: courses ?? [],
+        semesters: plan?.semesters ?? [],
+        auto: autoAllocate,
+        overrides,
+        englishSatisfiesLanguage,
+      }),
+    [courses, plan, autoAllocate, overrides, englishSatisfiesLanguage],
   );
 
   // Data still resolving: render a polished skeleton instead of blank space.
@@ -109,22 +119,17 @@ const DistributionalsView = ({
 
   const getCount = (code: string) => (distMap[code] || []).length;
 
-  // Single-allocation for the 5 area/skill requirements: each course counts once.
-  const allocation = allocateDistributionals(distCourses, {
-    auto: autoAllocate,
-    overrides,
-  });
+  // Credits taken or under way. Planned courses are listed on the cards but do
+  // not count as progress until they are taken.
   const allocCredits = (code: string) =>
-    sumCourseCredits(allocation.coursesByReq[code] || []);
-  const allocCoursesFor = (code: string): Course[] =>
-    allocation.coursesByReq[code] || [];
+    (matched.matchesByReq[code] ?? [])
+      .filter((m) => m.status !== "planned")
+      .reduce((sum, m) => sum + m.credits, 0);
 
-  // A course is reassignable only if it is eligible for more than one req.
-  const hasMultiTagCourses = distCourses.some(
-    (c) =>
-      !c.skipped &&
-      (allocation.optionsByCourseKey[allocation.keyOf(c)]?.length ?? 0) > 1,
-  );
+  // A course can only be moved if it is eligible for more than one requirement.
+  const hasMultiTagCourses = Object.values(matched.matchesByReq)
+    .flat()
+    .some((m) => m.options.length > 1);
 
   const hasAnyDistributionals = distCourses.some(
     (c) => !c.skipped && effectiveDistributionals(c).length > 0,
@@ -297,8 +302,9 @@ const DistributionalsView = ({
             {/* Allocation control */}
             {hasMultiTagCourses && (
               <AllocationControl
-                auto={autoAllocate}
-                onToggle={setAuto}
+                pinnedCount={matched.pinnedCount}
+                creditsLost={matched.creditsLostToPins}
+                onReset={resetPins}
               />
             )}
 
@@ -313,11 +319,9 @@ const DistributionalsView = ({
                     key={req.code}
                     req={req}
                     count={allocCredits(req.code)}
-                    courses={allocCoursesFor(req.code)}
-                    manual={!autoAllocate}
-                    allocation={allocation}
-                    onReassign={reassign}
-                    creditDFailCourses={allocation.creditDFailByReq[req.code]}
+                    matches={matched.matchesByReq[req.code]}
+                    onPin={pin}
+                    creditDFailCourses={matched.notCountingByReq[req.code]}
                   />
                 ))}
               </div>
@@ -334,11 +338,9 @@ const DistributionalsView = ({
                     key={req.code}
                     req={req}
                     count={allocCredits(req.code)}
-                    courses={allocCoursesFor(req.code)}
-                    manual={!autoAllocate}
-                    allocation={allocation}
-                    onReassign={reassign}
-                    creditDFailCourses={allocation.creditDFailByReq[req.code]}
+                    matches={matched.matchesByReq[req.code]}
+                    onPin={pin}
+                    creditDFailCourses={matched.notCountingByReq[req.code]}
                   />
                 ))}
               </div>
@@ -370,11 +372,9 @@ const DistributionalsView = ({
             <p>
               <span className="text-gray-700 dark:text-gray-300 font-medium">Single counting:</span>{" "}
               a course tagged for more than one area or skill only counts toward{" "}
-              <span className="font-medium">one</span> of them.{" "}
-              <span className="font-medium text-purple-600 dark:text-purple-300">Auto</span> picks the
-              split that satisfies the most requirements; switch to{" "}
-              <span className="font-medium text-purple-600 dark:text-purple-300">Manual</span> to choose
-              each course's requirement yourself with the dropdowns on the cards.
+              <span className="font-medium">one</span> of them. Courses are matched to fill the
+              most requirements, counting your Simulator plan, and an earlier course moves if a
+              later one needs its spot. Use the menu beside a course to choose for yourself.
             </p>
             <p>
               <span className="text-gray-700 dark:text-gray-300 font-medium">Credit/D/Fail:</span>{" "}

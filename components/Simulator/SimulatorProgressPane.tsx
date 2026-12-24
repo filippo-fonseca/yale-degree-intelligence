@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiAlertTriangle, FiCheckCircle, FiChevronDown } from "react-icons/fi";
 import type { GPAEntry } from "@/lib/gpa";
-import type { DistTallyInput } from "@/lib/distributionalTally";
+import type { PlanDistributionals } from "@/lib/simulatorMilestones";
 import type { MilestoneEvaluation } from "@/lib/distributionalMilestones";
 import SimulatorGradesSection from "./SimulatorGradesSection";
 import SimulatorDistributionalsSection from "./SimulatorDistributionalsSection";
@@ -41,7 +41,10 @@ type SimulatorProgressPaneProps = {
     completed: GPAEntry[];
     planned: GPAEntry[];
   }[];
-  distributionalAssignments: DistTallyInput[];
+  /** Which course counts toward which distributional, and how to change it. */
+  distributionals: PlanDistributionals;
+  onPinDistributional: (courseCode: string, reqCode: string | null) => void;
+  onResetDistributionalPins: () => void;
   /** Yale's promotion milestones read against the whole plan, when known. */
   milestoneEvaluation?: MilestoneEvaluation | null;
   /** The milestone chart, a slot for the same reason the breakdown is one. */
@@ -65,7 +68,9 @@ export default function SimulatorProgressPane({
   breakdown,
   majorOverlap,
   gpaTimelineTerms,
-  distributionalAssignments,
+  distributionals,
+  onPinDistributional,
+  onResetDistributionalPins,
   milestoneEvaluation,
   milestoneSnapshot,
 }: SimulatorProgressPaneProps) {
@@ -213,7 +218,9 @@ export default function SimulatorProgressPane({
         <div className="grid grid-cols-1 [@container(min-width:52rem)]:grid-cols-2 gap-3">
           <SimulatorGradesSection terms={gpaTimelineTerms} />
           <SimulatorDistributionalsSection
-            assignments={distributionalAssignments}
+            distributionals={distributionals}
+            onPin={onPinDistributional}
+            onResetPins={onResetDistributionalPins}
             milestoneEvaluation={milestoneEvaluation}
             milestoneSnapshot={milestoneSnapshot}
           />

@@ -52,6 +52,9 @@ export const RELEASES: Release[] = [
       {
         title: "Grades",
         items: [
+          "When a semester's grades are due at Yale, DegreeIntelligence now reminds you to add yours. Re-upload your unofficial transcript from Yale Hub, or pick your grades from a short list. The reminder stays until every course from that semester has a grade.",
+          "The app now moves to the next semester when Yale's grades are due, instead of on January 1 and June 1. Fall 2026 becomes Spring 2027 on January 4 at 5 p.m., and Spring 2027 is set to become Fall 2027 on May 19.",
+          "Re-uploading a transcript no longer resets a course when its grade comes in. Requirements you assigned by hand, custom names and distributionals stay, and a grade you entered yourself is kept if the transcript does not show one yet.",
           "P (Pass) is now a grade, for courses graded pass/fail. It is read from your transcript, and you can pick it when you add or edit a course. A pass earns credit and stays out of your GPA.",
           "P, CR (Credit/D/Fail) and ABX are also in the Simulator's grade menu, so you can see how taking a course that way affects your projected GPA and requirements.",
           "Pass/fail courses count toward majors and certificates but not distributionals, since Yale asks for letter grades there. They still appear, marked as not counted.",

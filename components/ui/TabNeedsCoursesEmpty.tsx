@@ -1,26 +1,49 @@
 "use client";
 
-import { FiUpload } from "react-icons/fi";
 import { EmptyState } from "@/components/ui/EmptyState";
 
+/** The tabs that have nothing to show until there are courses. */
+const COPY = {
+  stats: {
+    label: "academic stats",
+    title: "Your GPA, credits and trends,",
+    titleMuted: "once your courses are in.",
+    description:
+      "Upload your transcript on My courses and this page fills itself in: GPA by semester, credits toward graduation, and where your time has gone.",
+    hint: "Only you can see your grades.",
+  },
+  distributionals: {
+    label: "distributionals",
+    title: "See which areas and skills are done,",
+    titleMuted: "and which are still owed.",
+    description:
+      "Upload your transcript on My courses and we'll count each course toward Yale's distributional requirements, year by year.",
+    hint: undefined,
+  },
+  friends: {
+    label: "friends",
+    title: "Compare paths with other Yalies,",
+    titleMuted: "starting with your own.",
+    description:
+      "Friends share the courses they took and when. Upload your transcript on My courses first, so you have a path to share too.",
+    hint: "Grades and GPA are never shared.",
+  },
+} as const;
+
 type TabNeedsCoursesEmptyProps = {
-  tabLabel: string;
+  tab: keyof typeof COPY;
   onGoToCourses: () => void;
 };
 
 export function TabNeedsCoursesEmpty({
-  tabLabel,
+  tab,
   onGoToCourses,
 }: TabNeedsCoursesEmptyProps) {
   return (
     <EmptyState
-      icon={<FiUpload className="w-7 h-7 text-purple-500 dark:text-purple-300" />}
-      title={`Upload your transcript to unlock ${tabLabel}`}
-      description="Add your courses on the My courses tab. We'll parse your transcript and unlock stats, friends, and distributionals."
-      primaryAction={{
-        label: "Go to My courses",
-        onClick: onGoToCourses,
-      }}
+      {...COPY[tab]}
+      note="no courses yet"
+      primaryAction={{ label: "Go to My courses", onClick: onGoToCourses }}
     />
   );
 }

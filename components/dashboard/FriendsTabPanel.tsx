@@ -33,7 +33,7 @@ export function FriendsTabPanel({
     >
       {!hasData ? (
         <TabNeedsCoursesEmpty
-          tabLabel="Friends"
+          tab="friends"
           onGoToCourses={onGoToCourses}
         />
       ) : (

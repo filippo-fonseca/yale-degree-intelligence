@@ -55,8 +55,8 @@ export function UpdateTranscriptModal({
     >
       <div className="p-5 sm:p-6">
         <ModalHeader title="Update your transcript">
-          Upload a new transcript to update your course history. We&apos;ll only
-          add new courses that aren&apos;t already in your record.
+          Upload a new transcript to update your course history. We&apos;ll fill
+          in new grades and add any courses that aren&apos;t in your record yet.
         </ModalHeader>
 
         <div className="mt-5 rounded-xl border border-black/[0.06] bg-[#fafafa] p-4 dark:border-white/[0.07] dark:bg-white/[0.03]">

@@ -120,6 +120,10 @@ const STATE_SUFFIX: Record<BarState, string> = {
 function slotLabel(slot: MilestoneSlotResult, compact: boolean): string {
   const base =
     slot.req === "ANY_SKILL" ? (slot.resolvedReq ?? "QR, WR, or L") : slot.req;
+  // A filled bar names its course; stripes already say when it is planned.
+  if (slot.fill !== "empty" && slot.source) {
+    return compact ? `${base} ${slot.source}` : `${base} · ${slot.source}`;
+  }
   const suffix = STATE_SUFFIX[barState(slot)];
   return compact || !suffix ? base : `${base} · ${suffix}`;
 }
@@ -254,10 +258,9 @@ function SlotBar({
       )} 4px, transparent 4px, transparent 9px)`,
       borderColor: rgba(color, 0.6),
       borderStyle: "dashed",
-      color,
       fontSize,
     };
-    className = `${common} font-semibold`;
+    className = `${common} font-semibold text-gray-800 dark:text-gray-100`;
   } else {
     // Missing: no fill and a rose outline, so it never reads as planned.
     style = { height, fontSize };
